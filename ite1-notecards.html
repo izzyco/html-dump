@@ -5,7 +5,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@400;500;600;700&family=Caveat:wght@600&display=swap" rel="stylesheet">
 <style>:root{--pink:#EF6FA4;--pink-deep:#C22E68;--pink-soft:#FDE9F1;--coral:#E5484D;--mint:#2E9E72;
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:linear-gradient(180deg,#FFF1EC 0%,#FFF8FA 240px,#FFF6F4 100%);color:var(--ink);
+body{background:linear-gradient(180deg,#F9CFDF 0%,#FDE3EC 400px,#FCE0EA 100%);color:var(--ink);
 font-family:Quicksand,'Segoe UI',sans-serif;font-weight:500;font-size:17px;line-height:1.55;
 padding:14px;max-width:640px;margin:0 auto;padding-bottom:96px}
 .mono{font-family:inherit;font-weight:600}
@@ -38,7 +38,7 @@ color:var(--ink);cursor:pointer;transition:all .15s;box-shadow:0 2px 6px rgba(21
 font-weight:500;color:#6B4A5C}
 .expl .verdict{font-size:.78rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mint)}
 .expl .verdict.no{color:var(--coral)}
-footer{position:fixed;bottom:0;left:0;right:0;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);
+footer{position:fixed;bottom:0;left:0;right:0;background:rgba(252,224,234,.92);backdrop-filter:blur(8px);
 border-top:1.5px solid var(--border-soft);padding:10px 14px;display:flex;gap:8px;max-width:640px;margin:0 auto}
 footer button{flex:1;font-family:inherit;font-size:.9rem;font-weight:700;padding:12px;border-radius:999px;
 border:1.5px solid var(--border);background:#fff;color:var(--ink-soft);cursor:pointer;transition:all .15s}
@@ -55,10 +55,10 @@ border:1.5px solid var(--border-soft);background:#fff;color:var(--ink-soft);curs
 .done .big{font-size:3rem;color:var(--pink);font-weight:700}
 .done::after{content:'';display:block;width:200px;height:150px;margin:18px auto 0;border-radius:20px;
 background-size:cover;background-position:center;box-shadow:0 6px 20px rgba(214,51,108,.2)}
-@media (prefers-color-scheme:dark){body{background:linear-gradient(180deg,#2B1B26 0%,#241620 240px,#2B1B26 100%);
---surface:#35242F;--ink:#FBE9F1;--ink-soft:#C9A3B6;--ink-faint:#8E6B7E;
---border:rgba(247,147,196,.25);--border-soft:rgba(247,147,196,.14);--pink-soft:rgba(247,147,196,.14)}
-footer{background:rgba(43,27,38,.92)}
+@media (prefers-color-scheme:dark){body{background:linear-gradient(180deg,#3E1F31 0%,#331A29 400px,#3E1F31 100%);
+--surface:#4A2939;--ink:#FDE3EC;--ink-soft:#D9A8C0;--ink-faint:#A97D95;
+--border:rgba(247,147,196,.3);--border-soft:rgba(247,147,196,.18);--pink-soft:rgba(247,147,196,.18)}
+footer{background:rgba(51,26,41,.92)}
 .opt{box-shadow:none}
 .expl{color:#E5C4D4}}
 @media print{body{background:#fff;color:#000}.toolbar,footer,.hero{display:none}}
@@ -83,6 +83,7 @@ footer .miss{color:var(--coral);border-color:var(--coral)}
 .done::after{background-image:url('https://upload.wikimedia.org/wikipedia/commons/thumb/d/da/Cavoodle_Buffy.jpg/960px-Cavoodle_Buffy.jpg')}
 </style></head><body>
 <header><img class="mascot" src="https://upload.wikimedia.org/wikipedia/commons/thumb/4/4d/Red_Toy_Cavoodle_Puppy.jpg/960px-Red_Toy_Cavoodle_Puppy.jpg" alt="cavapoo mascot"><div class="htxt"><h1>ITE 1 · Flip Cards</h1><span class="tagline">tap to flip · knew it or missed it 🐶</span></div><span class="count" id="count"></span></header>
+<img class="hero" src="https://upload.wikimedia.org/wikipedia/commons/thumb/0/0b/Cavapoo_and_maltipoo_playing_fetch_%2811861%29.jpg/960px-Cavapoo_and_maltipoo_playing_fetch_%2811861%29.jpg" alt="cavapoo Buffy">
 <img class="hero" src="https://upload.wikimedia.org/wikipedia/commons/thumb/0/0b/Cavapoo_and_maltipoo_playing_fetch_%2811861%29.jpg/960px-Cavapoo_and_maltipoo_playing_fetch_%2811861%29.jpg" alt="cavapoo Buffy">
 <div class="toolbar">
 <button id="deck-recall" class="on">recall deck</button><button id="deck-applied">applied deck</button>
