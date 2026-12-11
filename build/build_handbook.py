@@ -1,10 +1,17 @@
 #!/usr/bin/env python3
-"""Build D1: handbook.html — self-contained concept cards, antislop anatomy.
+"""Build D1: handbook.html — interactive concept cards.
 
-Reads research/cards.json, renders one card per concept with a mechanical SVG,
-and prints the bucket taxonomy.
+Native <details> for expand/collapse (no JS needed for that), a keyword filter,
+and an expandable-summary card layout. `--print` emits the open variant used to
+render the PDF, because a closed <details> renders as a title only.
+
+Usage: build_handbook.py [--print]
 """
-import json, os, re, sys, html
+import html
+import json
+import re
+import os
+import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import house
@@ -13,9 +20,32 @@ import diagrams
 ROOT = "/home/ivzhang/llm-expert-pack"
 RES = os.path.join(ROOT, "research")
 OUT = os.path.join(ROOT, "handbook.html")
+PRINT_OUT = os.path.join(ROOT, "out", "handbook_print.html")
+
+EXTRA_CSS = open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                              "handbook_extra.css"), encoding="utf-8").read()
 
 # bucket -> diagram key (each card's SVG must SHOW its concept, not decorate it)
-# Accurate one-line description per display bucket. Never reuse a card's ELI5 here:
+DIAG = {
+    "inference_serving": "pipeline",
+    "kv_cache_memory": "kv_cache",
+    "quantization": "quant",
+    "architectures": "arch",
+    "tokenization": "pipeline",
+    "training_scaling": "scaling_laws",
+    "post_training_rlhf": "spectrum",
+    "data_pipeline": "mlops",
+    "retrieval_rag": "rag",
+    "agents_tools": "agent",
+    "evaluation": "eval",
+    "observability_mlops": "mlops",
+    "security_safety": "security",
+    "economics_cost": "economics",
+    "hardware_infra": "batching",
+    "open_questions": "open_q",
+}
+
+# Accurate one-line description per bucket. Never reuse a card's ELI5 here:
 # the teaser must describe the bucket, not the first card that happens to land in it.
 BUCKET_SUMMARY = {
     "inference_serving": "How a request becomes tokens: schedulers, batching, speculative decoding, "
@@ -51,41 +81,53 @@ BUCKET_SUMMARY = {
     "open_questions": "What the corpus shows as unsettled, single-sourced, or actively debated.",
 }
 
-DIAG = {
-    "inference_serving": "pipeline",
-    "kv_cache_memory": "kv_cache",
-    "quantization": "quant",
-    "architectures": "arch",
-    "tokenization": "pipeline",
-    "training_scaling": "scaling_laws",
-    "post_training_rlhf": "spectrum",
-    "data_pipeline": "mlops",
-    "retrieval_rag": "rag",
-    "agents_tools": "agent",
-    "evaluation": "eval",
-    "observability_mlops": "mlops",
-    "security_safety": "security",
-    "economics_cost": "economics",
-    "hardware_infra": "batching",
-    "open_questions": "open_q",
-}
+SCRIPT = """
+document.addEventListener('DOMContentLoaded',function(){
+  var q=document.getElementById('q');
+  var cards=Array.prototype.slice.call(document.querySelectorAll('details.card'));
+  var tog=document.getElementById('toggle');
+  var cnt=document.getElementById('count');
+  if(!q||!cards.length){return;}
+  function apply(){
+    var s=(q.value||'').trim().toLowerCase();
+    var n=0;
+    cards.forEach(function(c){
+      var hit=!s||(c.dataset.search||'').indexOf(s)>-1;
+      c.style.display=hit?'':'none';
+      if(hit)n++;
+    });
+    cnt.textContent=n+' of '+cards.length+' cards';
+  }
+  q.addEventListener('input',apply);
+  tog.addEventListener('click',function(){
+    var open=!cards.every(function(c){return c.open;});
+    cards.forEach(function(c){c.open=open;});
+    tog.textContent=open?'Collapse all':'Expand all';
+  });
+  window.addEventListener('beforeprint',function(){
+    cards.forEach(function(c){c.open=true;});
+  });
+  apply();
+});
+"""
 
 
 def esc(s):
     return html.escape(s or "", quote=False)
 
 
-def card_html(c, idx):
+def card_html(c, open_all=False):
     srcs = c.get("sources") or []
     srcl = ""
     if srcs:
         bits = []
         for s in srcs[:2]:
             if s.get("url"):
-                bits.append(f'<a class="src" href="{html.escape(s["url"], quote=True)}">'
-                            f'{esc((s.get("title") or "")[:44])}</a>')
+                t = esc((s.get("title") or "")[:60]).rstrip(". ")
+                bits.append(f'<a class="src" href="{html.escape(s["url"], quote=True)}" '
+                            f'target="_blank" rel="noopener">{t}</a>')
         if bits:
-            srcl = '<div style="margin-top:9px">' + " &middot; ".join(bits) + "</div>"
+            srcl = '<div class="srcs">' + " &middot; ".join(bits) + "</div>"
     facts = ""
     if c.get("facts"):
         facts = ('<ul class="facts">' +
@@ -93,69 +135,84 @@ def card_html(c, idx):
     tools = ""
     if c.get("tools"):
         tools = ('<ul class="tools">' +
-                 "".join(f"<li>{esc(t)}</li>" for t in c["tools"][:4]) + "</ul>")
+                 "".join(f"<li>{esc(t)}</li>" for t in c["tools"][:5]) + "</ul>")
     fig = diagrams.FIGURES[DIAG.get(c["bucket"], "pipeline")]()
+    # index the text plus a singularised copy, so "cache" matches "caches" and vice versa
+    base = " ".join([c["concept"], c["bucket_title"], c["eli5"], c.get("what", "")]).lower()
+    search = base + " " + re.sub(r"s\b", "", base)
+    op = " open" if open_all else ""
     return f"""
-<article class="card" id="card-{c['id']}">
-  <span class="pill">{esc(c['bucket_title'])}</span>
-  <h3>{esc(c['concept'])}</h3>
-  {fig}
-  <div class="lab">What it is</div>
-  <p class="what">{esc(c['what'])}</p>
-  <div class="lab">ELI5</div>
-  <p class="eli5">{esc(c['eli5'])}</p>
-  <div class="lab">Why it matters</div>
-  <p class="why">{esc(c['why'])}</p>
-  <div class="lab">Use it today</div>
-  <p class="use">{esc(c['use_today'])}</p>
-  {facts}{tools}{srcl}
-</article>"""
+<details class="card" id="card-{c['id']}" data-search="{html.escape(search, quote=True)}"{op}>
+  <summary>
+    <span class="pill">{esc(c['bucket_title'])}</span>
+    <h3>{esc(c['concept'])}</h3>
+    <p class="eli5">{esc(c['eli5'])}</p>
+    <span class="peek">expand for mechanism, diagram and how to use it</span>
+  </summary>
+  <div class="cbody">
+    {fig}
+    <span class="lab">What it is</span>
+    <p class="what">{esc(c['what'])}</p>
+    <span class="lab">Why it matters</span>
+    <p class="why">{esc(c['why'])}</p>
+    <span class="lab">Use it today</span>
+    <p class="use">{esc(c['use_today'])}</p>
+    {facts}{tools}{srcl}
+  </div>
+</details>"""
 
 
 def main():
+    print_mode = "--print" in sys.argv
     cards = json.load(open(os.path.join(RES, "cards.json")))
-    # group by bucket in taxonomy order
     order = []
     for c in cards:
         if c["bucket"] not in order:
             order.append(c["bucket"])
-    buckets = json.load(open(os.path.join(RES, "buckets.json"))) if os.path.exists(
-        os.path.join(RES, "buckets.json")) else {}
 
     parts = []
     parts.append("""
-<p class="lead">Thirty-two ideas that make up the working vocabulary of LLM engineering and MLOps.
-Every card is self-contained: it states the mechanism, gives a plain-language version, says why it
-matters in practice, and ends with something you can do about it this week. Read a card, close the
-page, and you should be able to explain the idea to a colleague and say what it changes.</p>
+<p class="lead">Thirty-two ideas that make up the working vocabulary of LLM engineering and
+MLOps. Every card is self-contained: it states the mechanism, gives a plain-language version,
+says why it matters in practice, and ends with something you can do about it this week.
+Each card opens with the plain-language version and expands to the full mechanism with a
+diagram, the facts, and the source it came from.</p>
 
 <div class="callout">
   <span class="lab">How to use this handbook</span>
-  <p>Do not read it front to back. Use the buckets below as an index: find the bucket that matches the
-  problem in front of you, read the two or three cards in it, then go to
-  <code>first-principles.html</code> for the mechanism and <code>intensive.html</code> for the
-  runnable version. The three documents are meant to be used together, in that order of depth.</p>
+  <p class="howto">Do not read it front to back. Use the buckets as an index: find the bucket
+  that matches the problem in front of you, expand the cards that look relevant, then go to
+  <a class="src" href="first-principles.html">first-principles.html</a> for the mechanism and
+  <a class="src" href="intensive.html">intensive.html</a> for the runnable version. The three
+  documents are meant to be used together, in that order of depth.</p>
 </div>
 
-<h2 id="map"><span class="num">01</span>The map: twenty-one buckets</h2>
-<div class="grid2">""")
+<div class="filterbar">
+  <input id="q" type="search" placeholder="Filter cards by keyword, e.g. cache, quantization, agent"
+         aria-label="Filter cards by keyword" autocomplete="off">
+  <button id="toggle" type="button">Expand all</button>
+  <span class="count" id="count"></span>
+  <span class="hint">click a card to expand it</span>
+</div>""")
 
-    # bucket index
-    idx_html = []
+    nav = "".join(f'<a href="#b-{b}">{esc([c for c in cards if c["bucket"] == b][0]["bucket_title"])}</a>'
+                  for b in order)
+    parts.append(f'<div class="bucketnav">{nav}</div>')
+
+    parts.append('<h2 id="map"><span class="num">01</span>The map: sixteen buckets</h2>')
+    parts.append('<div class="grid2">')
     for b in order:
         cs = [c for c in cards if c["bucket"] == b]
         bt = cs[0]["bucket_title"]
-        idx_html.append(
+        parts.append(
             f'<div style="border-top:1px solid var(--border-soft);padding:9px 0">'
             f'<div class="mono" style="font-size:11px;color:var(--sage-text);letter-spacing:.06em;'
             f'text-transform:uppercase">{esc(bt)}</div>'
-            f'<div style="font-size:14.5px;margin-top:3px">{esc(BUCKET_SUMMARY.get(b, ""))}</div>'
+            f'<div style="font-size:15px;margin-top:3px">{esc(BUCKET_SUMMARY.get(b, ""))}</div>'
             f'<div class="mono" style="font-size:11px;color:var(--ink-faint);margin-top:3px">'
             f'{len(cs)} card{"s" if len(cs)!=1 else ""} &middot; {esc(b)}</div></div>')
-    parts.append("".join(idx_html))
     parts.append("</div>")
 
-    # cards grouped by bucket
     parts.append('<h2 id="cards"><span class="num">02</span>The cards</h2>')
     n = 0
     for b in order:
@@ -168,7 +225,7 @@ page, and you should be able to explain the idea to a colleague and say what it 
         parts.append('<div class="cardgrid">')
         for c in cs:
             n += 1
-            parts.append(card_html(c, n))
+            parts.append(card_html(c, open_all=print_mode))
         parts.append("</div>")
 
     parts.append("""
@@ -176,25 +233,25 @@ page, and you should be able to explain the idea to a colleague and say what it 
 <div class="grid2">
 <div>
 <div class="lab mono" style="font-size:11px;color:var(--ink-faint);letter-spacing:.08em;text-transform:uppercase">Week 1</div>
-<p style="font-size:14.5px">Read the serving stack cards, then run Chapter 2 and Chapter 3 of
-<code>intensive.html</code> against your own endpoint. Measure one thing you assumed. Most of what
-"AI infrastructure" means is one number you had not looked at.</p>
+<p class="howto">Read the serving stack cards, then run Chapter 2 and Chapter 3 of
+<a class="src" href="intensive.html">intensive.html</a> against your own endpoint. Measure one
+thing you assumed. Most of what "AI infrastructure" means is one number you had not looked at.</p>
 <div class="lab mono" style="font-size:11px;color:var(--ink-faint);letter-spacing:.08em;text-transform:uppercase;margin-top:14px">Month 1</div>
-<p style="font-size:14.5px">Read the evaluation and observability cards, then build the eval loop from
+<p class="howto">Read the evaluation and observability cards, then build the eval loop from
 Chapter 8. Ship a model change only if your eval moves. Add a registry entry for the model, the
 prompt, and the eval version together, or you cannot roll back.</p>
 </div>
 <div>
 <div class="lab mono" style="font-size:11px;color:var(--ink-faint);letter-spacing:.08em;text-transform:uppercase">Quarter 1</div>
-<p style="font-size:14.5px">Read the architecture, quantisation, and post-training cards. Pick one
+<p class="howto">Read the architecture, quantisation, and post-training cards. Pick one
 production failure you have actually had and trace it through
-<code>first-principles.html</code> to the arithmetic that caused it. Then write down what you would
-measure to catch it next time.</p>
+<a class="src" href="first-principles.html">first-principles.html</a> to the arithmetic that
+caused it. Then write down what you would measure to catch it next time.</p>
 <div class="callout warn" style="margin-top:16px">
 <span class="lab">The failure mode to avoid</span>
-<p>Collecting frameworks without a problem. Every technique in this handbook is a response to a
-specific bottleneck. If you cannot name the bottleneck, the technique is cargo cult and will cost
-you money and complexity.</p>
+<p class="howto">Collecting frameworks without a problem. Every technique in this handbook is a
+response to a specific bottleneck. If you cannot name the bottleneck, the technique is cargo
+cult and will cost you money and complexity.</p>
 </div>
 </div>
 </div>""")
@@ -206,15 +263,22 @@ you money and complexity.</p>
 
     toc = ('<a href="#map">The map</a><a href="#cards">The cards</a>'
            '<a href="#next">What to do with this</a>')
-    html_out = house.shell(
+    out = house.shell(
         "The LLM Engineer&rsquo;s Handbook",
         "Thirty-two self-contained concepts that make up the working vocabulary of LLM engineering "
-        "and MLOps. Mechanism first, then plain language, then what you do about it.",
+        "and MLOps. Click any card to expand the mechanism, the diagram and how to use it.",
         [("Cards", len(cards)), ("Buckets", len(order)), ("As of", "2026-12-11"),
          ("Format", "antislop card anatomy"), ("Style", "twodo house style")],
-        toc, body)
-    open(OUT, "w", encoding="utf-8").write(html_out)
-    print(f"wrote {OUT} ({len(html_out)} bytes, {n} cards, {len(used)} diagrams)")
+        toc, body,
+        extra_head=f"<style>{EXTRA_CSS}</style>\n<script>{SCRIPT}</script>")
+
+    if print_mode:
+        os.makedirs(os.path.dirname(PRINT_OUT), exist_ok=True)
+        open(PRINT_OUT, "w", encoding="utf-8").write(out)
+        print(f"wrote {PRINT_OUT} ({len(out)} bytes, {n} cards open)")
+    else:
+        open(OUT, "w", encoding="utf-8").write(out)
+        print(f"wrote {OUT} ({len(out)} bytes, {n} cards, {len(used)} diagrams)")
 
 
 if __name__ == "__main__":

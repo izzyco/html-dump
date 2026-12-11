@@ -1,0 +1,92 @@
+/* Handbook interactive layer: bigger reading type, native <details> cards, filter bar.
+   Kept out of house.py so the printed-document styles are untouched. */
+
+.wrap{--maxw:1240px}
+body{font-size:17px}
+
+/* ---- filter bar ---- */
+.filterbar{position:sticky;top:0;z-index:20;display:flex;gap:10px;align-items:center;
+  flex-wrap:wrap;padding:10px 0;margin:0 0 22px;
+  background:rgba(246,242,233,.94);backdrop-filter:blur(6px);
+  border-bottom:1px solid var(--border)}
+.filterbar input[type=search]{flex:1 1 260px;min-width:200px;font:inherit;font-size:15px;
+  padding:8px 12px;border:1px solid var(--border);border-radius:6px;background:#fff;color:var(--ink)}
+.filterbar input[type=search]:focus{outline:2px solid var(--sage);outline-offset:1px}
+.filterbar button{font:inherit;font-size:13.5px;font-family:'IBM Plex Mono',monospace;
+  padding:8px 13px;border:1px solid var(--border);border-radius:6px;background:var(--surface);
+  color:var(--ink);cursor:pointer}
+.filterbar button:hover{border-color:var(--sage);color:var(--sage-text)}
+.filterbar button:focus-visible{outline:2px solid var(--sage);outline-offset:1px}
+.filterbar .count{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--ink-faint)}
+.filterbar .hint{font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--ink-faint)}
+
+/* ---- bucket jump nav ---- */
+.bucketnav{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 26px}
+.bucketnav a{font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.04em;
+  text-transform:uppercase;text-decoration:none;color:var(--sage-text);
+  border:1px solid var(--border);border-radius:20px;padding:4px 11px}
+.bucketnav a:hover{border-color:var(--sage);background:var(--surface)}
+
+/* ---- cards as details ---- */
+.cardgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(540px,1fr));gap:16px}
+details.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;
+  padding:0;overflow:hidden;break-inside:avoid;page-break-inside:avoid}
+details.card[open]{background:#fff;border-color:var(--border)}
+details.card summary{cursor:pointer;list-style:none;padding:16px 18px 15px;
+  display:block;position:relative}
+details.card summary::-webkit-details-marker{display:none}
+details.card summary::after{content:"+";position:absolute;top:14px;right:18px;
+  font-family:'IBM Plex Mono',monospace;font-size:20px;line-height:1;color:var(--sage);
+  opacity:.65}
+details.card[open] summary::after{content:"\2212";opacity:.9}
+details.card summary:hover::after{opacity:1}
+details.card summary:focus-visible{outline:2px solid var(--sage);outline-offset:-3px}
+details.card .pill{margin-bottom:7px}
+details.card h3{font-size:20px;line-height:1.22;margin:0 0 7px;max-width:44ch;font-weight:600}
+details.card .eli5{font-size:15.5px;line-height:1.5;color:var(--ink-soft);margin:0;
+  max-width:52ch;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+details.card[open] .eli5{-webkit-line-clamp:unset;overflow:visible}
+details.card .peek{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.05em;
+  text-transform:uppercase;color:var(--ink-faint);margin-top:9px;display:block}
+details.card[open] .peek{display:none}
+.cbody{border-top:1px solid var(--border-soft);padding:15px 18px 17px}
+.cbody svg.dg{margin:0 0 12px}
+.cbody .lab{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.09em;
+  text-transform:uppercase;color:var(--ink-faint);display:block;margin:13px 0 3px}
+.cbody .what{font-size:15.5px;line-height:1.55;color:var(--ink);margin:0}
+.cbody .why{font-size:15px;line-height:1.5;color:var(--ink-soft);margin:0}
+.cbody .use{font-size:15px;line-height:1.5;color:var(--ink);margin:0}
+.cbody .facts{margin:10px 0 0;padding:0;list-style:none;font-size:13px;
+  font-family:'IBM Plex Mono',monospace;color:var(--gold-text);line-height:1.5}
+.cbody .facts li{padding-left:12px;position:relative;margin:3px 0}
+.cbody .facts li:before{content:"\00b7";position:absolute;left:3px;color:var(--gold)}
+.cbody .tools{margin:8px 0 0;padding:0;list-style:none;font-size:12.5px;
+  font-family:'IBM Plex Mono',monospace;color:var(--ink-faint)}
+.cbody .tools li{display:inline-block;margin:0 6px 4px 0;border:1px solid var(--border-soft);
+  border-radius:3px;padding:2px 7px}
+.cbody .srcs{margin-top:11px;font-size:13px}
+
+/* ---- body copy ---- */
+p.lead{font-size:18.5px}
+.howto{font-size:16.5px;line-height:1.58}
+
+@media (max-width:900px){.cardgrid{grid-template-columns:1fr}}
+@media (max-width:600px){
+  .filterbar input[type=search]{flex-basis:100%}
+  details.card h3{font-size:18.5px}
+}
+@media print{
+  .filterbar,.bucketnav{display:none}
+  details.card{background:#fff;border:1px solid #bbb;width:100%;float:none;
+    margin:0 0 8px;padding:0;break-inside:avoid;page-break-inside:avoid}
+  details.card summary{padding:9px 11px}
+  details.card h3{font-size:12pt;margin-bottom:3px}
+  details.card .eli5{font-size:8.5pt;-webkit-line-clamp:unset}
+  details.card .peek{display:none}
+  .cbody{padding:8px 11px 10px}
+  .cbody svg.dg{margin:0 0 6px;max-height:120px}
+  .cbody .what,.cbody .why,.cbody .use{font-size:8.5pt;line-height:1.36;margin-bottom:3px}
+  .cbody .lab{font-size:7.5pt;margin:5px 0 1px}
+  .cbody .facts{font-size:7.5pt}
+  .cbody .tools{font-size:7pt}
+}
