@@ -224,6 +224,7 @@ function answer(i){
   $('next').disabled=false;
   $('next').textContent=idx+1>=session.length?'Finish':'Next';
   $('next').focus({preventScroll:true});
+  statline();
   // keep the explanation in view on phones
   const e=$('expl').getBoundingClientRect();
   if(e.bottom>innerHeight-80) $('expl').scrollIntoView({block:'center',behavior:'smooth'});
@@ -237,6 +238,7 @@ function next(){
 
 function finish(){
   $('quiz').classList.add('hidden'); $('nav').classList.add('hidden');
+  $('builder').classList.add('hidden');
   $('summary').classList.remove('hidden');
   $('finalscore').textContent=score+' / '+session.length;
   const pct=Math.round(100*score/session.length);
@@ -245,11 +247,9 @@ function finish(){
     pct>=50?'Solid — drill the missed-only set next.':'Run missed-only drill to lock these in.')+
     '<br><span class="mono" style="font-size:12px;color:var(--ink-faint)">'+
     (missed? missed+' missed · ':'')+'question '+(idx)+' of '+session.length+'</span>';
-  $('builder').classList.remove('hidden');
   statline();
-  window.scrollTo({top:0,behavior:'instant'});
+  window.scrollTo(0,0);
 }
-
 // keyboard: A-D or 1-4 to answer, Enter/Space for next
 document.addEventListener('keydown',e=>{
   if(!session||$('quiz').classList.contains('hidden')) return;
