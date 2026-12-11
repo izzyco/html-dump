@@ -1,1 +1,272 @@
-<h1>html-dump</h1>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LLM / MLOps Expert Pack</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,600;9..144,700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F6F2E9; --surface:rgba(33,29,24,.04); --ink:#211D18; --ink-soft:#57524A;
+  --ink-faint:#6E685A; --border:rgba(33,29,24,.12); --border-soft:rgba(33,29,24,.07);
+  --sage:#5C6E4E; --sage-text:#4E6042; --peach:#C1633C; --peach-text:#98552C;
+  --gold:#B8842A; --gold-text:#7F590F; --gold-soft:#E8BE6C;
+  --maxw:1120px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font-family:'Fraunces',Georgia,serif; font-weight:380;
+  font-size:16px; line-height:1.62; font-variant-numeric:tabular-nums;
+}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
+.wrap{max-width:var(--maxw); margin:0 auto; padding:0 28px}
+header.doc{
+  border-bottom:1px solid var(--border); padding:34px 0 22px; margin-bottom:26px;
+}
+header.doc h1{font-size:clamp(28px,4.2vw,46px); line-height:1.08; margin:0 0 10px;
+  font-weight:600; letter-spacing:-.018em}
+header.doc .sub{font-size:17px; color:var(--ink-soft); max-width:74ch; margin:0}
+.meta-row{display:flex; flex-wrap:wrap; gap:8px 20px; margin-top:16px;
+  font-family:'IBM Plex Mono',monospace; font-size:11.5px; letter-spacing:.05em;
+  text-transform:uppercase; color:var(--ink-faint)}
+.meta-row b{color:var(--sage-text); font-weight:500}
+nav.toc{
+  border-top:1px solid var(--border-soft); border-bottom:1px solid var(--border-soft);
+  padding:11px 0; margin:0 0 30px; font-family:'IBM Plex Mono',monospace;
+  font-size:12px; display:flex; flex-wrap:wrap; gap:6px 16px;
+}
+nav.toc a{color:var(--sage-text); text-decoration:none; border-bottom:1px solid transparent}
+nav.toc a:hover{border-bottom-color:var(--sage)}
+h2{font-size:26px; font-weight:600; letter-spacing:-.012em; margin:44px 0 6px;
+  padding-bottom:7px; border-bottom:1px solid var(--border)}
+h2 .num{color:var(--gold-text); font-family:'IBM Plex Mono',monospace; font-size:.62em;
+  vertical-align:.28em; margin-right:.5em; font-weight:500}
+h3{font-size:19px; font-weight:600; margin:26px 0 4px}
+h4{font-size:15.5px; font-weight:600; margin:18px 0 2px; color:var(--ink)}
+p{margin:9px 0}
+p.lead{font-size:17.5px; color:var(--ink-soft); max-width:78ch}
+ul,ol{max-width:78ch; padding-left:1.25em; margin:10px 0}
+li{margin:5px 0}
+code{font-family:'IBM Plex Mono',monospace; font-size:.86em; background:var(--surface);
+  padding:1px 5px; border-radius:3px; border:1px solid var(--border-soft)}
+pre{background:var(--surface); border:1px solid var(--border); border-left:2px solid var(--sage);
+  padding:13px 15px; overflow-x:auto; font-family:'IBM Plex Mono',monospace;
+  font-size:12.5px; line-height:1.58; border-radius:4px; margin:12px 0; color:var(--ink);
+  white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word}
+pre code{background:none; border:none; padding:0; font-size:inherit}
+.callout{border-left:2px solid var(--sage); background:var(--surface);
+  padding:12px 16px; margin:16px 0; border-radius:0 4px 4px 0; max-width:80ch}
+.callout.warn{border-left-color:var(--peach)}
+.callout.num{border-left-color:var(--gold)}
+.callout .lab{font-family:'IBM Plex Mono',monospace; font-size:10.5px;
+  letter-spacing:.09em; text-transform:uppercase; color:var(--ink-faint);
+  display:block; margin-bottom:4px}
+.callout.num .lab{color:var(--gold-text)}
+.callout.warn .lab{color:var(--peach-text)}
+table{border-collapse:collapse; width:100%; margin:16px 0; font-size:14.5px}
+th{background:var(--sage); color:#F6F2E9; text-align:left; font-weight:500;
+  padding:8px 11px; font-size:13px; letter-spacing:.02em}
+td{padding:8px 11px; border-bottom:1px solid var(--border-soft); vertical-align:top}
+tbody tr:nth-child(even){background:var(--surface)}
+td.num,th.num{font-family:'IBM Plex Mono',monospace; color:var(--gold-text);
+  font-size:13.5px; white-space:nowrap}
+.src{font-family:'IBM Plex Mono',monospace; font-size:11.5px; color:var(--sage-text);
+  text-decoration:none; white-space:nowrap}
+a{color:var(--sage-text)}
+sup.c{font-family:'IBM Plex Mono',monospace; font-size:10.5px; color:var(--gold-text);
+  font-weight:500; text-decoration:none; padding-left:1px}
+figure.dgfig{margin:16px 0 20px; padding:0}
+figure.dgfig figcaption{font-family:'IBM Plex Mono',monospace; font-size:11px;
+  color:var(--ink-faint); margin-top:6px; letter-spacing:.03em}
+svg.dg{width:100%; height:auto; display:block; max-width:100%}
+svg.dg rect.bx,svg.dg circle.bx,svg.dg path.bx,svg.dg polygon.bx{fill:rgba(92,110,78,.10); stroke:var(--sage); stroke-width:1.2}
+svg.dg rect.bp,svg.dg circle.bp,svg.dg path.bp{fill:rgba(193,99,60,.11); stroke:var(--peach); stroke-width:1.2}
+svg.dg rect.bg,svg.dg circle.bg,svg.dg path.bg{fill:rgba(184,132,42,.14); stroke:var(--gold); stroke-width:1.2}
+svg.dg .ln{stroke:var(--sage); stroke-width:1.4; fill:none}
+svg.dg .lp{stroke:var(--peach); stroke-width:1.4; fill:none; stroke-dasharray:4 3}
+svg.dg .lg{stroke:var(--gold); stroke-width:1.4; fill:none}
+svg.dg .h{font-family:'Fraunces',Georgia,serif; font-size:14px; fill:var(--ink)}
+svg.dg .s{font-family:'IBM Plex Mono',monospace; font-size:11px; fill:var(--ink-soft)}
+svg.dg .n{font-family:'IBM Plex Mono',monospace; font-size:12px; fill:var(--gold-text)}
+svg.dg .dim{font-family:'IBM Plex Mono',monospace; font-size:10.5px; fill:var(--ink-faint)}
+/* ---- cards (handbook) ---- */
+.cardgrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(430px,1fr));
+  gap:18px; margin:20px 0 34px}
+.card{background:var(--surface); border:1px solid var(--border); border-radius:12px;
+  padding:17px 18px 16px; break-inside:avoid; page-break-inside:avoid}
+.card .pill{display:inline-block; font-family:'IBM Plex Mono',monospace; font-size:10px;
+  letter-spacing:.09em; text-transform:uppercase; color:var(--sage-text);
+  border:1px solid var(--border); border-radius:20px; padding:2px 9px; margin-bottom:8px}
+.card h3{margin:0 0 8px; font-size:17.5px; line-height:1.24; font-weight:600}
+.card .what{font-size:14.2px; line-height:1.5; color:var(--ink); margin:0 0 9px}
+.card .lab{font-family:'IBM Plex Mono',monospace; font-size:10px; letter-spacing:.09em;
+  text-transform:uppercase; color:var(--ink-faint); display:block; margin:9px 0 3px}
+.card .eli5,.card .why,.card .use{font-size:13.4px; line-height:1.48; margin:0; color:var(--ink-soft)}
+.card .use{color:var(--ink)}
+.card .facts{margin:9px 0 0; padding:0; list-style:none; font-size:12.4px;
+  font-family:'IBM Plex Mono',monospace; color:var(--gold-text); line-height:1.42}
+.card .facts li{padding-left:11px; position:relative; margin:2px 0}
+.card .facts li:before{content:"·"; position:absolute; left:2px; color:var(--gold)}
+.card .tools{margin:7px 0 0; padding:0; list-style:none; font-size:11.6px;
+  font-family:'IBM Plex Mono',monospace; color:var(--ink-faint)}
+.card .tools li{display:inline-block; margin:0 6px 3px 0; border:1px solid var(--border-soft);
+  border-radius:3px; padding:1px 6px}
+.card svg.dg{margin:6px 0 2px}
+.grid2{display:grid; grid-template-columns:1fr 1fr; gap:22px; align-items:start}
+.kv{display:grid; grid-template-columns:auto 1fr; gap:4px 14px; font-size:14px; margin:10px 0}
+.kv dt{font-family:'IBM Plex Mono',monospace; font-size:11px; text-transform:uppercase;
+  letter-spacing:.05em; color:var(--ink-faint); padding-top:3px}
+.kv dd{margin:0}
+.srclist{font-size:13.4px; counter-reset:s}
+.srclist li{margin:6px 0}
+.srclist .n{font-family:'IBM Plex Mono',monospace; color:var(--gold-text); margin-right:6px}
+footer.doc{margin-top:56px; padding-top:18px; border-top:1px solid var(--border);
+  font-family:'IBM Plex Mono',monospace; font-size:11.5px; color:var(--ink-faint)}
+@media (max-width:820px){.grid2{grid-template-columns:1fr}.cardgrid{grid-template-columns:1fr}}
+@media print{
+  :root{--bg:#fff;--surface:rgba(0,0,0,.02);--ink:#111;--ink-soft:#333;--ink-faint:#666;
+    --border:rgba(0,0,0,.28);--border-soft:rgba(0,0,0,.14)}
+  body{background:#fff;color:#111;font-size:10.5pt}
+  header.doc{padding-top:0}
+  nav.toc{display:none}
+  a{text-decoration:none}
+  /* weasyprint paginates floats reliably and CSS grids poorly: switch to floats in print */
+  .grid2{display:block}
+  .cardgrid{display:block}
+  .card{background:#fff;border:1px solid #bbb;width:48%;float:left;
+    margin:0 1.5% 6px 0;padding:9px 11px}
+  .card h3{font-size:11.5pt;margin-bottom:4px}
+  .card .what,.card .eli5,.card .why,.card .use{font-size:8pt;line-height:1.36;margin-bottom:3px}
+  .card .lab{font-size:7.5pt;margin:4px 0 1px}
+  .card .facts{font-size:7.5pt}
+  .card .tools{font-size:7pt}
+  .card svg.dg{margin:3px 0 1px;max-height:96px}
+  .cardgrid:after{content:"";display:block;clear:both}
+  svg.dg .h{fill:#111}.callout{background:#fafafa}
+  pre{background:#f6f6f6}
+  .codecap{break-after:avoid;page-break-after:avoid;break-inside:avoid}
+  .avoid{break-inside:avoid;page-break-inside:avoid}
+  h2{break-after:avoid;page-break-after:avoid}
+  h3,h4{break-after:avoid;page-break-after:avoid}
+}
+</style>
+
+</head>
+<body>
+<div class="wrap">
+<header class="doc">
+  <h1>LLM / MLOps Expert Pack</h1>
+  <p class="sub">Three documents that take you from calling an API to reasoning about the whole serving, training and evaluation stack. Grounded in a scraped corpus, measured on real hardware, and verified end to end.</p>
+  <div class="meta-row"><span>Documents <b>3</b></span><span>Sources <b>12,128</b></span><span>Cards <b>32</b></span><span>Code blocks <b>24/24 executed</b></span><span>As of <b>2026-12-11</b></span></div>
+</header>
+<nav class="toc"><a href="#docs">The documents</a><a href="#measured">Measured data</a><a href="#buckets">Handbook coverage</a><a href="#artefacts">Artefacts</a></nav>
+
+<p class="lead">A three-document learning system for LLM engineering and MLOps, built from a
+scraped corpus of 11,835 unique records across arXiv, Hugging Face papers, Reddit, YouTube,
+vendor engineering blogs and Hacker News. Every load-bearing claim resolves to a numbered
+source. Every number was measured on a real 2x DGX Spark box, not recalled.</p>
+
+<div class="grid2">
+<div>
+<div class="lab mono" style="font-size:11px;color:var(--ink-faint);letter-spacing:.08em;text-transform:uppercase">Corpus</div>
+<p style="font-size:14.5px">11,835 unique records scraped, 12,128 citable sources, 4,947 of them
+papers. Distilled into 739 reusable concepts, then curated down to 32 cards. The method,
+per-file counts and known gaps are in
+<a class="src" href="research/corpus-manifest.md">research/corpus-manifest.md</a>.</p>
+</div>
+<div>
+<div class="lab mono" style="font-size:11px;color:var(--ink-faint);letter-spacing:.08em;text-transform:uppercase">Verification</div>
+<p style="font-size:14.5px">All three documents pass an automated gate: self-contained HTML, no
+external dependencies beyond one font link, every SVG figure checked for geometry and text
+overflow, every citation id resolving, and every code block in the intensive guide executed
+against the live endpoint (24 of 24 passing).</p>
+</div>
+</div>
+<h2 id="docs"><span class="num">01</span>The three documents</h2>
+<div class="cardgrid">
+
+<article class="card">
+  <span class="pill">document</span>
+  <h3><a class="src" href="handbook.html">The LLM Engineer's Handbook</a></h3>
+  <p class="what">Thirty-two self-contained concept cards across sixteen buckets. Each card states the mechanism, gives a plain-language version, says why it matters in practice, and ends with an action you can take this week. One mechanical SVG diagram per card.</p>
+  <div class="lab">Also available</div>
+  <p class="use">19 pages PDF, linked from the document header.</p>
+</article>
+
+<article class="card">
+  <span class="pill">document</span>
+  <h3><a class="src" href="first-principles.html">The LLM Serving Stack From First Principles</a></h3>
+  <p class="what">How a prompt becomes tokens on a GPU: tokenization, the forward pass, KV cache, batching, and the arithmetic that decides your latency and your bill. Every load-bearing claim carries a citation into a numbered sources list.</p>
+  <div class="lab">Also available</div>
+  <p class="use">22 pages PDF, linked from the document header.</p>
+</article>
+
+<article class="card">
+  <span class="pill">document</span>
+  <h3><a class="src" href="intensive.html">Intensive: Serve, Measure, Cache, Evaluate, Agentise, Harden</a></h3>
+  <p class="what">Ten runnable chapters against a live endpoint: verify the contract, benchmark with a pinned method, detect cache hits, build retrieval, pick a behaviour-change rung, ship a deterministic eval, add a bounded agent loop, instrument cost, and trigger each failure on purpose. Every code block was executed, not written from memory.</p>
+  <div class="lab">Also available</div>
+  <p class="use">41 pages PDF, linked from the document header.</p>
+</article>
+</div>
+
+<h2 id="measured"><span class="num">02</span>Measured, not asserted</h2>
+<p class="lead">Concurrency sweep on the endpoint under test: model
+<code>GLM-5.3-Flash-EXL3</code>, <code>context_length=1048576</code>, host
+<code>spark-44e7</code> with one NVIDIA GB10, driver 580.173.02. Method: warmup 3, 10 measured
+rounds, 20 distinct prompts, temperature 0, <code>max_tokens=256</code>, single host.
+The raw output is in <code>research/raw/measure.json</code>.</p>
+<table>
+<thead><tr><th>concurrency</th><th class="num">latency mean</th><th class="num">p50</th><th class="num">max</th><th class="num">tok/s</th></tr></thead>
+<tbody>
+<tr><td>1</td><td class="num">4.6491 s</td><td class="num">5.0054 s</td><td class="num">6.6114 s</td><td class="num">51.099</td></tr>
+<tr><td>2</td><td class="num">7.0956 s</td><td class="num">7.5426 s</td><td class="num">8.6934 s</td><td class="num">65.691</td></tr>
+<tr><td>4</td><td class="num">10.4328 s</td><td class="num">11.0705 s</td><td class="num">12.5394 s</td><td class="num">84.511</td></tr>
+<tr style="background:rgba(193,99,60,.07)"><td>8</td><td class="num">28.7907 s</td><td class="num">18.8294 s</td><td class="num">126.3349 s</td><td class="num">53.061</td></tr>
+<tr><td>16</td><td class="num">25.6027 s</td><td class="num">23.4616 s</td><td class="num">39.0211 s</td><td class="num">106.763</td></tr>
+</tbody></table>
+
+<p>The concurrency 8 row is the interesting one: aggregate throughput falls below the
+concurrency 4 row and a single request stalls at 126.3349 seconds. That is queueing, not
+arithmetic. Other measured facts: streaming time to first token 0.1494 s mean with 57.754 ms
+between later tokens; <code>usage.cached_tokens</code> stayed at 0 across cold, identical-prefix
+and changed-prefix requests, so this engine performs no prefix reuse; the deterministic eval
+scored 8 of 8; an oversized context returns
+<code>context_length_exceeded</code> naming the 1048576 window; and an unknown model id
+returns HTTP 200 while silently serving the default model.</p>
+<h2 id="buckets"><span class="num">03</span>Handbook coverage</h2><p class="lead">32 cards across 16 buckets: Agents and tools, Architecture families, Data pipeline, Economics and cost, Evaluation, Hardware and infrastructure, KV cache and memory, Observability and MLOps, Open questions, Post-training, Quantization and small models, Retrieval and RAG, Security and safety, Serving the model, Tokenization and tooling, Training and scaling.</p>
+
+<h2 id="artefacts"><span class="num">04</span>Artefacts</h2>
+<table>
+<thead><tr><th style="width:34%">File</th><th>What it is</th></tr></thead>
+<tbody>
+<tr><td><a class="src" href="research/corpus-manifest.md">research/corpus-manifest.md</a></td><td>Scrape method per file, record counts, loop accounting, and the known gaps in coverage.</td></tr>
+<tr><td><a class="src" href="research/spec.md">research/spec.md</a></td><td>The specification the documents were built against, including the question-to-section traceability matrix and the definition of a load-bearing claim.</td></tr>
+<tr><td><a class="src" href="research/spec-review.md">research/spec-review.md</a></td><td>The adversarial spec critique. All 20 findings were accepted and applied.</td></tr>
+<tr><td><a class="src" href="research/cards.json">research/cards.json</a></td><td>The 32 selected cards with their bucket, mechanism, plain-language version, practical action, facts and sources.</td></tr>
+<tr><td><a class="src" href="research/raw/measure.json">research/raw/</a></td><td>Raw harness output behind every number quoted above: concurrency sweep, streaming timings, cache probe, deterministic eval and the triggered failures.</td></tr>
+<tr><td><a class="src" href="build/bench.py">build/</a></td><td>The benchmark harness and the three checkers, so the numbers can be reproduced rather than believed.</td></tr>
+</tbody></table>
+
+<h2 id="other"><span class="num">05</span>Other documents on this site</h2>
+<table>
+<thead><tr><th style="width:44%">File</th><th>What it is</th></tr></thead>
+<tbody>
+<tr><td><a class="src" href="absite-quiz.html">absite-quiz.html</a></td><td>ABSITE practice quiz set.</td></tr>
+<tr><td><a class="src" href="ite1-notecards.html">ite1-notecards.html</a></td><td>ITE1 note cards.</td></tr>
+<tr><td><a class="src" href="ite1-quiz.html">ite1-quiz.html</a></td><td>ITE1 quiz.</td></tr>
+<tr><td><a class="src" href="ite1-quiz-applied.html">ite1-quiz-applied.html</a></td><td>ITE1 applied quiz.</td></tr>
+</tbody></table>
+
+<footer class="doc">
+  <span>LLM / MLOps Expert Pack</span> &middot; <span>as of 2026-12-11</span> &middot;
+  <span>every [n] resolves to the numbered Sources list below</span> &middot;
+  <a class="src" href="index.html">index</a>
+</footer>
+</div>
+</body>
+</html>

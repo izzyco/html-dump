@@ -1,0 +1,22 @@
+========================================================================
+STREAMING - TTFT and inter-token latency via SSE
+========================================================================
+  ttft=0.29278111457824707s itl_mean=0.059307969849685144s tok/s=17.44255892155077 chunks=30 | Explain what a KV cache is in two sentences.
+  ttft=0.12227845191955566s itl_mean=0.06933938070785167s tok/s=14.75721016697254 chunks=44 | Write a Python function that reverses a link
+  ttft=0.13539958000183105s itl_mean=0.052190327176860736s tok/s=19.348488047347157 chunks=103 | List three causes of slow LLM inference and 
+  ttft=0.12781643867492676s itl_mean=0.05444061496983404s tok/s=18.568298057939312 chunks=93 | What is the difference between prefill and d
+  ttft=0.12276744842529297s itl_mean=0.05964607372879982s tok/s=17.0275248060395 chunks=65 | Give the formula for KV cache memory for a t
+  ttft=0.1215064525604248s itl_mean=0.052241521061591384s tok/s=19.32244585822941 chunks=107 | Explain continuous batching and why it impro
+  ttft=0.13587284088134766s itl_mean=0.05791488612990781s tok/s=17.474750628033313 chunks=84 | What is a MoE layer and why is it hard to se
+  ttft=0.13677334785461426s itl_mean=0.05695273762657529s tok/s=17.767447256698453 chunks=85 | Describe LoRA and one situation where it bea
+
+{
+  "model": "GLM-5.3-Flash-EXL3",
+  "timestamp": "2026-12-11 09:24:25 EST",
+  "n": 8,
+  "ttft_mean_s": 0.1494,
+  "ttft_p50_s": 0.1316,
+  "itl_mean_ms": 57.754,
+  "stream_tok_s_mean": 17.714
+}
+wrote /home/ivzhang/llm-expert-pack/research/raw/streaming.json

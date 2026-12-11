@@ -1,0 +1,17 @@
+--- FAIL 1: oversized context (~2M tokens; lane ctx is 1M) ---
+  HTTP 400
+  body[:400]: {"error": {"message": "This server's maximum context length is 1048576 tokens, but the rendered prompt has 2000007 tokens and leaves no room for a reply, which exceeds the context window. Compact or shorten the conversation.", "type": "invalid_request_error", "param": "messages", "code": "context_length_exceeded"}}
+
+--- FAIL: malformed_no_messages ---
+  HTTP 400 body[:300]: {"error": {"message": "messages must be a non-empty list", "type": "invalid_request_error"}}
+
+--- FAIL: unknown_model ---
+  status 200 in 0.7s body[:300]: {"id": "chatcmpl-80254fa6d485cea8651a3ce6ec802864", "object": "chat.completion", "created": 1796999089, "model": "GLM-5.3-Flash-EXL3", "choices": [{"index": 0, "message": {"role": "assistant", "content": "*The dim light of a single candle"}, "finish_reason": "length"}], "usage": {"prompt_tokens": 7,
+
+--- FAIL: bad_temperature_type ---
+  HTTP 400 body[:300]: {"error": {"message": "temperature must be a finite number or null", "type": "invalid_request_error"}}
+
+--- FAIL: endpoint unreachable (closed port) ---
+  URLError: <urlopen error [Errno 111] Connection refused>
+
+wrote /home/ivzhang/llm-expert-pack/research/raw/failures.json

@@ -1,0 +1,930 @@
+[
+ {
+  "id": 1,
+  "bucket": "inference_serving",
+  "bucket_title": "Serving the model",
+  "raw_bucket": "inference_serving",
+  "concept": "llm-d seven-component serving architecture",
+  "what": "llm-d organizes production inference into seven functional areas including an intelligent Router (LLM-aware load balancing, request queuing, policy enforcement without a full network proxy), Model Servers, KV Cache Management, Model Server Orchestration, and Batch/Async Serving with an OpenAI-compatible Batch API (/v1/batches, /v1/files). It targets multi-tenant quality of service, zero-downtime upgrades, and agent-aware serving on a stable v1 API.",
+  "why": "It provides a reference decomposition for building production-grade, multi-tenant LLM serving on Kubernetes-style infrastructure.",
+  "eli5": "llm-d is a blueprint that splits LLM serving into seven pluggable parts\u2014traffic cop, model runners, memory manager, and batch processor\u2014so you can operate it like any other production system.",
+  "use_today": "Use llm-d's seven-area breakdown as a checklist when designing or reviewing your own inference stack's components.",
+  "facts": [
+   "seven core functional areas",
+   "OpenAI-compatible Batch API (/v1/batches, /v1/files)",
+   "multi-tenant quality of service",
+   "zero-downtime upgrades"
+  ],
+  "tools": [
+   "llm-d"
+  ],
+  "sources": [
+   {
+    "url": "https://llm-d.ai/docs/architecture",
+    "title": "Architecture",
+    "src": "web-search",
+    "date": ""
+   }
+  ]
+ },
+ {
+  "id": 2,
+  "bucket": "inference_serving",
+  "bucket_title": "Serving the model",
+  "raw_bucket": "inference_serving",
+  "concept": "Inference optimization stack for TTS (Bark)",
+  "what": "A set of composable optimization techniques for the Bark text-to-speech model in Transformers: Better Transformer (SDPA attention), half-precision, CPU offload, and combining them, plus batching, benchmarked across setups with and without batching (e.g., batch size 8) to reduce memory footprint and improve inference speed.",
+  "why": "A few lines of code applying these optimizations yields large speed and memory gains for generative audio models in production.",
+  "eli5": "You flip a few switches\u2014faster attention, smaller numbers, offloading\u2014to make a text-to-speech model run quicker with less memory.",
+  "use_today": "Apply Better Transformer + half-precision (and test batching at size 8) to your Transformers-based TTS or audio model today.",
+  "facts": [
+   "Bark architecture",
+   "Better Transformer",
+   "half-precision",
+   "CPU offload"
+  ],
+  "tools": [
+   "Transformers",
+   "Better Transformer",
+   "Bark"
+  ],
+  "sources": [
+   {
+    "url": "https://huggingface.co/blog/optimizing-bark",
+    "title": "Optimizing Bark using \ud83e\udd17 Transformers",
+    "src": "rss",
+    "date": "Wed, 09 Aug 2023 00:00:00 GMT"
+   }
+  ]
+ },
+ {
+  "id": 3,
+  "bucket": "kv_cache_memory",
+  "bucket_title": "KV cache and memory",
+  "raw_bucket": "kv_cache_memory",
+  "concept": "Production gap in KV cache compression: throughput and latency regressions",
+  "what": "An empirical re-evaluation of KV cache compression for LLM serving finding two practical issues: (1) current implementations like FlashAttention and PagedAttention are not optimized for compressed KV caches, yielding suboptimal throughput despite lower memory; (2) compression can produce longer outputs, increasing end-to-end latency. It also evaluates accuracy per-sample rather than aggregate, exposing task-specific failure modes.",
+  "why": "Shows that memory savings from compression do not automatically translate to serving speedups, so practitioners must measure end-to-end latency and per-task accuracy, not just memory footprint.",
+  "eli5": "Shrinking the model's memory notes can paradoxically make answers slower and longer \u2014 you have to test the whole pipeline, not just memory saved.",
+  "use_today": "Before adopting KV compression in production, benchmark end-to-end latency and per-sample accuracy using the open-sourced tools from this study.",
+  "facts": [
+   "FlashAttention",
+   "PagedAttention",
+   "compression may lead to longer outputs and increased end-to-end latency",
+   "per-sample accuracy evaluation"
+  ],
+  "tools": [
+   "FlashAttention",
+   "PagedAttention",
+   "rethink-kv-compression (LLMkvsys)",
+   "arXiv:2503.24000"
+  ],
+  "sources": [
+   {
+    "url": "https://arxiv.org/abs/2503.24000",
+    "title": "Rethinking Key-Value Cache Compression Techniques for Large Language Model Serving",
+    "src": "web-search",
+    "date": ""
+   }
+  ]
+ },
+ {
+  "id": 4,
+  "bucket": "kv_cache_memory",
+  "bucket_title": "KV cache and memory",
+  "raw_bucket": "long_context",
+  "concept": "Hybrid attention for agent-scale long context",
+  "what": "DeepSeek-V4 uses hybrid attention combining CSA and HCA to make a 1M-token context window efficient for long-running agentic workloads, addressing the KV cache problem that breaks agents, plus dedicated tool-call schema tokens and interleaved thinking across tool calls.",
+  "why": "Agents fail predictably on long contexts due to KV cache growth, so attention designs that cut that cost make million-token agentic workloads practical.",
+  "eli5": "The model gets a memory trick that lets it read a million tokens without the memory bill exploding, which is what agents need.",
+  "use_today": "For long agent sessions, prefer models with hybrid/efficient attention and 1M context, and structure tool calls with explicit schema tokens.",
+  "facts": [
+   "DeepSeek-V4-Pro: 1.6T total params, 49B active",
+   "DeepSeek-V4-Flash: 284B total, 13B active",
+   "1M-token context window",
+   "hybrid attention: CSA and HCA"
+  ],
+  "tools": [
+   "DeepSeek-V4",
+   "DSec"
+  ],
+  "sources": [
+   {
+    "url": "https://huggingface.co/blog/deepseekv4",
+    "title": "DeepSeek-V4: a million-token context that agents can actually use",
+    "src": "rss",
+    "date": "Fri, 24 Apr 2026 00:00:00 GMT"
+   }
+  ]
+ },
+ {
+  "id": 5,
+  "bucket": "quantization",
+  "bucket_title": "Quantization and small models",
+  "raw_bucket": "quantization",
+  "concept": "FP8/INT8/INT4 quantization accuracy-performance tradeoffs",
+  "what": "A large empirical study (>500,000 evaluations) of FP8, INT8, and INT4 quantization formats across the Llama-3.1 family, academic benchmarks, and real-world tasks, plus vLLM inference benchmarks on A6000, A100, and H100 GPUs. Key findings: W8A8-FP8 is essentially lossless at all model scales using dynamic per-token activation quantization with symmetric round-to-nearest weight quantization; well-tuned W8A8-INT8 loses only 1-3% accuracy per task; W4A16-INT4 weight-only rivals 8-bit quantization. W4A16 is most cost-efficient for synchronous deployments and asynchronous deployment on mid-tier GPUs, while W8A8 formats excel for asynchronous deployment of mid/large models on high-end GPUs.",
+  "why": "It gives practitioners evidence-based guidance for choosing a quantization format per deployment scenario instead of guessing.",
+  "eli5": "Squeezing models to 8-bit or even 4-bit barely hurts their answers, and the best squeeze depends on your hardware and how you serve requests.",
+  "use_today": "Before deploying, benchmark W4A16 vs W8A8-FP8 in vLLM on your target GPU class and pick W4A16 for synchronous or mid-tier asynchronous serving, W8A8 for high-end asynchronous serving.",
+  "facts": [
+   "500,000+ evaluations",
+   "W8A8-FP8 lossless across all model scales",
+   "W8A8-INT 1-3% accuracy degradation",
+   "W4A16-INT competitive with 8-bit"
+  ],
+  "tools": [
+   "vLLM",
+   "Llama-3.1"
+  ],
+  "sources": [
+   {
+    "url": "https://aclanthology.org/2025.acl-long.1304",
+    "title": "\u201cGive Me BF16 or Give Me Death\u201d? Accuracy-Performance Trade-Offs in LLM Quantization - ACL Anthology",
+    "src": "web-search",
+    "date": ""
+   },
+   {
+    "url": "https://arxiv.org/html/2411.02355v4",
+    "title": "\u201cGive Me BF16 or Give Me Death\u201d? Accuracy-Performance Trade-Offs in LLM Quantization",
+    "src": "web-search",
+    "date": ""
+   }
+  ]
+ },
+ {
+  "id": 6,
+  "bucket": "quantization",
+  "bucket_title": "Quantization and small models",
+  "raw_bucket": "quantization",
+  "concept": "Quantization method selection guide by goal",
+  "what": "A decision table mapping deployment goals to a recommended first quantization method in Transformers: bitsandbytes for easiest memory savings (4/8-bit at load, no calibration, CUDA/XPU/HPU/CPU, save and fine-tune support), bitsandbytes NF4 for QLoRA fine-tuning, torchao for torch.compile-accelerated inference (int4/int8/FP8 on CUDA/XPU/CPU with automatic compilation via static cache), and GPTQ for best 4-bit accuracy via calibration-dataset-based quantization. A full comparison table covers methods like AQLM (1-2 bit), AutoRound (2-8 bit), AWQ (4-bit), and BitNet (1.58-bit) with their hardware support, save, fine-tune, and auto-compile capabilities.",
+  "why": "Choosing a quantization method involves tradeoffs in workflow, hardware support, fine-tuning, and compilation that this guide systematizes.",
+  "eli5": "A cheat sheet that tells you which model-shrinking tool to grab depending on whether you want easy setup, fine-tuning, speed, or best accuracy.",
+  "use_today": "Use this table to pick your default: bitsandbytes for quick memory savings, torchao for compiled inference speed, GPTQ for best 4-bit accuracy.",
+  "facts": [
+   "bitsandbytes: 4/8-bit, no calibration, CUDA/XPU/HPU/CPU",
+   "QLoRA via 4-bit NF4 with PEFT",
+   "torchao auto-compiles with static cache",
+   "GPTQ calibrates on a dataset while loading"
+  ],
+  "tools": [
+   "bitsandbytes",
+   "torchao",
+   "GPTQ",
+   "AWQ",
+   "AutoRound",
+   "AQLM"
+  ],
+  "sources": [
+   {
+    "url": "https://huggingface.co/docs/transformers/main/en/quantization/selecting",
+    "title": "Choose a method",
+    "src": "web-search",
+    "date": ""
+   }
+  ]
+ },
+ {
+  "id": 7,
+  "bucket": "architectures",
+  "bucket_title": "Architecture families",
+  "raw_bucket": "architectures",
+  "concept": "Mamba-3 and hybrid linear-attention models",
+  "what": "Mamba-3 improves on Mamba-2 and outperforms strong linear attention alternatives like GDN on language modeling across pretrained model scales. Linear models with fixed-size state naturally underperform on retrieval-based tasks, so the predicted future is hybrid models combining linear layers' memory-like general storage with self-attention's exact KV-cache-like storage, which empirically outperform pure models while saving memory and compute.",
+  "why": "Hybrid linear-plus-attention architectures offer better retrieval than vanilla Transformers with significant memory and compute savings.",
+  "eli5": "Pure linear models are fast but forgetful at lookup tasks; mixing a few attention layers in gives you both speed and accurate recall.",
+  "use_today": "For long-context or retrieval-heavy workloads, evaluate hybrid linear-attention models rather than choosing between pure Transformers and pure linear models.",
+  "facts": [
+   "Mamba-3 outperforms Mamba-2 and GDN",
+   "linear models naturally underperform on retrieval-based tasks",
+   "hybrid models enable significant memory and compute savings",
+   "fixed-size state gives linear compute scaling"
+  ],
+  "tools": [
+   "Mamba-3",
+   "Mamba-2",
+   "GDN"
+  ],
+  "sources": [
+   {
+    "url": "https://pli.dais.princeton.edu/blog/2026/mamba-3-improved-sequence-modeling-using-state-space-principles",
+    "title": "Mamba-3: Improved Sequence Modeling using State Space ...",
+    "src": "web-search",
+    "date": ""
+   }
+  ]
+ },
+ {
+  "id": 8,
+  "bucket": "architectures",
+  "bucket_title": "Architecture families",
+  "raw_bucket": "architectures",
+  "concept": "Hybrid-head language model architecture",
+  "what": "Falcon-H1 combines attention heads with state-space (Mamba-style) heads in a hybrid design, aiming to capture both token-level attention precision and long-range linear-complexity sequence modeling. The family spans multiple sizes and claims improved efficiency and performance over pure-transformer baselines.",
+  "why": "Hybrid attention+SSM designs target better long-context efficiency without giving up per-token accuracy.",
+  "eli5": "The model mixes two ways of reading text\u2014one for detail, one for long-range memory\u2014to be faster and smarter.",
+  "use_today": "Consider hybrid attention+SSM checkpoints for long-context workloads where pure transformers are too slow or memory-heavy.",
+  "facts": [
+   "Falcon-H1",
+   "hybrid-head",
+   "Mamba-style SSM heads"
+  ],
+  "tools": [
+   "Falcon-H1"
+  ],
+  "sources": [
+   {
+    "url": "https://huggingface.co/blog/tiiuae/falcon-h1",
+    "title": "Falcon-H1: A Family of Hybrid-Head Language Models Redefining Efficiency and Performance",
+    "src": "rss",
+    "date": "Wed, 21 May 2025 06:52:13 GMT"
+   }
+  ]
+ },
+ {
+  "id": 9,
+  "bucket": "tokenization",
+  "bucket_title": "Tokenization and tooling",
+  "raw_bucket": "tokenization",
+  "concept": "Tokenizer throughput as a scaling bottleneck",
+  "what": "tokenizers v1 redesigns the tokenization pipeline: replacing regex-based pre-tokenization with bitstream splitting, adding a word cache, and optimizing the merge loop. As models get faster and workloads scale (massive training datasets, many concurrent serving requests, long inputs), the tokenizer can starve the model of data, making tokenization throughput a real bottleneck.",
+  "why": "Training and serving speed can be capped by tokenization rather than the model, so tokenizer performance directly affects end-to-end system throughput.",
+  "eli5": "The step that chops text into tokens can become the slowest part of your AI pipeline, so they rebuilt it to be much faster.",
+  "use_today": "Profile your tokenizer throughput under concurrent load; upgrade to tokenizers v1 if it's starving your model.",
+  "facts": [
+   "tokenizers v1",
+   "bitstream splitting instead of regex",
+   "word cache",
+   "merge loop optimization"
+  ],
+  "tools": [
+   "tokenizers"
+  ],
+  "sources": [
+   {
+    "url": "https://huggingface.co/blog/tokenizers-v1",
+    "title": "tokenizers v1: encode, decode and scaling, measured",
+    "src": "rss",
+    "date": "Mon, 21 Sep 2026 00:00:00 GMT"
+   }
+  ]
+ },
+ {
+  "id": 10,
+  "bucket": "tokenization",
+  "bucket_title": "Tokenization and tooling",
+  "raw_bucket": "ecosystem_tools",
+  "concept": "Transformers.js v4: running transformers in the browser via NPM",
+  "what": "Transformers.js v4 packages Hugging Face transformer models to run client-side in JavaScript environments, distributed via NPM. It enables inference without a server by executing models in the browser/Node with WebGPU-backed acceleration.",
+  "why": "Client-side inference removes server cost and latency and enables privacy-preserving on-device AI in web apps.",
+  "eli5": "You can now run AI models directly in someone's web browser instead of paying for a server to do it.",
+  "use_today": "Try shipping a small model (e.g., embeddings or a small LM) client-side with Transformers.js v4 from NPM to cut inference costs.",
+  "facts": [
+   "Transformers.js v4",
+   "NPM release"
+  ],
+  "tools": [
+   "Transformers.js"
+  ],
+  "sources": [
+   {
+    "url": "https://huggingface.co/blog/transformersjs-v4",
+    "title": "Transformers.js v4: Now Available on NPM!",
+    "src": "rss",
+    "date": "Mon, 09 Feb 2026 00:00:00 GMT"
+   }
+  ]
+ },
+ {
+  "id": 11,
+  "bucket": "training_scaling",
+  "bucket_title": "Training and scaling",
+  "raw_bucket": "training_scaling",
+  "concept": "Ulysses sequence parallelism for million-token training",
+  "what": "Ulysses sequence parallelism splits long sequences across ranks to enable training with million-token contexts, with defined communication complexity and integration into Accelerate, Transformers Trainer, and TRL SFTTrainer. Key practices include sequence-length divisibility, Flash Attention, combining with DeepSpeed ZeRO, memory-fragmentation-friendly PyTorch allocator, 2D parallelism, Liger-Kernel, and token distribution across ranks, with shift-labels handling and loss aggregation managed by the trainer.",
+  "why": "Long-sequence training is memory-bound; sequence parallelism is a practical lever to reach million-token contexts on existing hardware.",
+  "eli5": "Chop one gigantic document into pieces, give each GPU a piece, and have them talk just enough to train on the whole thing at once.",
+  "use_today": "Enable Ulysses SP in your TRL SFTTrainer config (with Flash Attention and DeepSpeed ZeRO) when fine-tuning on very long sequences.",
+  "facts": [
+   "million-token contexts",
+   "Ulysses vs Ring Attention comparison",
+   "DeepSpeed ZeRO integration",
+   "Liger-Kernel"
+  ],
+  "tools": [
+   "Ulysses Sequence Parallelism",
+   "Accelerate",
+   "Transformers Trainer",
+   "TRL SFTTrainer",
+   "DeepSpeed ZeRO",
+   "Liger-Kernel"
+  ],
+  "sources": [
+   {
+    "url": "https://huggingface.co/blog/ulysses-sp",
+    "title": "Ulysses Sequence Parallelism: Training with Million-Token Contexts",
+    "src": "rss",
+    "date": "Mon, 09 Mar 2026 00:00:00 GMT"
+   }
+  ]
+ },
+ {
+  "id": 12,
+  "bucket": "training_scaling",
+  "bucket_title": "Training and scaling",
+  "raw_bucket": "training_scaling",
+  "concept": "Avoiding FSDP memory blow-up from MoE expert materialization",
+  "what": "During RL training, repeatedly materializing all MoE experts causes FSDP memory blow-ups. Mitigations include memory-efficient training strategies and sequence parallelism combined with Flash Attention V3 to reduce peak memory.",
+  "why": "MoE expert materialization under FSDP can exhaust GPU memory during long agentic RL runs, blocking training at scale.",
+  "eli5": "The training kept loading every expert into memory at once and running out of room, so they spread the work out to fit.",
+  "use_today": "If FSDP OOMs on MoE training, apply sequence parallelism with FlashAttention to reduce peak memory from expert materialization.",
+  "facts": [
+   "FSDP",
+   "MoE expert materialization",
+   "sequence parallel",
+   "Flash Attention V3"
+  ],
+  "tools": [
+   "FSDP",
+   "FlashAttentionV3"
+  ],
+  "sources": [
+   {
+    "url": "https://huggingface.co/blog/LinkedIn/gpt-oss-agentic-rl",
+    "title": "Unlocking Agentic RL Training for GPT-OSS: A Practical Retrospective",
+    "src": "rss",
+    "date": "Tue, 27 Jan 2026 01:53:15 GMT"
+   }
+  ]
+ },
+ {
+  "id": 13,
+  "bucket": "post_training_rlhf",
+  "bucket_title": "Post-training",
+  "raw_bucket": "post_training_rlhf",
+  "concept": "Train-inference logprob mismatch in RL rollouts",
+  "what": "In RL pipelines like PipelineRL, vLLM generates rollouts and returns token logprobs that the trainer uses to compute policy ratios, KL, clip rate, entropy, and reward. Any discrepancy in logprob computation between inference engine versions changes training dynamics; fixing the V0-to-V1 migration required fixing processed rollout logprobs, V1-specific runtime defaults, the inflight weight-update path, and the fp32 lm_head.",
+  "why": "Backend correctness in the inference engine directly determines RL training stability and outcomes.",
+  "eli5": "If the calculator the AI uses during practice gives slightly different answers than during training, the whole learning process goes wrong, so you must fix the calculator first.",
+  "use_today": "When migrating RL inference backends, verify logprob parity against a reference before trusting training metrics.",
+  "facts": [
+   "PipelineRL",
+   "vLLM V0 to V1",
+   "fp32 lm_head",
+   "inflight weight updates"
+  ],
+  "tools": [
+   "vLLM",
+   "PipelineRL"
+  ],
+  "sources": [
+   {
+    "url": "https://huggingface.co/blog/ServiceNow-AI/correctness-before-corrections",
+    "title": "vLLM V0 to V1: Correctness Before Corrections in RL",
+    "src": "rss",
+    "date": "Wed, 06 May 2026 19:06:55 GMT"
+   }
+  ]
+ },
+ {
+  "id": 14,
+  "bucket": "post_training_rlhf",
+  "bucket_title": "Post-training",
+  "raw_bucket": "post_training_rlhf",
+  "concept": "RL training Qwen 4 for cyber defense with TRL",
+  "what": "A pipeline for reinforcement-learning training of Qwen 4 on cyber defense tasks using TRL, runnable on Hugging Face Jobs, with a defined training reward and a cyber evaluation to measure the result.",
+  "why": "It shows an end-to-end recipe for domain-specific RL post-training with automated reward and evaluation.",
+  "eli5": "They taught the Qwen 4 model to defend against cyber attacks by rewarding it when it does the right thing.",
+  "use_today": "Run the published TRL pipeline on Hugging Face Jobs and evaluate the checkpoint with the provided cyber evaluation.",
+  "facts": [
+   "Qwen 4",
+   "TRL",
+   "Hugging Face Jobs",
+   "cyber defense reward and evaluation"
+  ],
+  "tools": [
+   "TRL",
+   "Hugging Face Jobs"
+  ],
+  "sources": [
+   {
+    "url": "https://huggingface.co/blog/qwen4",
+    "title": "Welcome Qwen 4: Cutting-edge intelligence on-device",
+    "src": "rss",
+    "date": "Fri, 04 Dec 2026 00:00:00 GMT"
+   }
+  ]
+ },
+ {
+  "id": 15,
+  "bucket": "data_pipeline",
+  "bucket_title": "Data pipeline",
+  "raw_bucket": "data_pipeline",
+  "concept": "Vector DB vs feature store latency/freshness/cost tradeoffs",
+  "what": "System choice affects five properties: latency (vector DBs excel at ANN; feature-store online stores like Redis/Bigtable deliver single-digit to low-double-digit millisecond key-value lookups but not k-NN at scale), freshness (feature stores support streaming ingestion and point-in-time correctness; some vector index types need background reindexing), and cost (dense vectors are storage-heavy; ANN indexes trade memory for speed; compressed indexes like PQ and IVF cut cost but add complexity and possible recall loss).",
+  "why": "These tradeoffs determine whether a real-time ML data platform meets its latency, freshness, and budget requirements.",
+  "eli5": "Fast similarity search costs memory; cheap compressed indexes cost accuracy\u2014pick based on which tradeoff you can afford.",
+  "use_today": "When sizing your vector index, benchmark recall loss of PQ/IVF compression against your memory budget before committing.",
+  "facts": [
+   "Feast",
+   "Hopsworks",
+   "Tecton",
+   "Milvus"
+  ],
+  "tools": [
+   "Feast",
+   "Hopsworks",
+   "Tecton",
+   "Milvus",
+   "Weaviate",
+   "Pinecone"
+  ],
+  "sources": [
+   {
+    "url": "https://contentwave.net/article/vector-dbs-vs-feature-stores-building-real-time-ml-data-platforms",
+    "title": "Vector DBs vs Feature Stores for Real-Time ML Data | ContentWave",
+    "src": "web-search",
+    "date": ""
+   }
+  ]
+ },
+ {
+  "id": 16,
+  "bucket": "data_pipeline",
+  "bucket_title": "Data pipeline",
+  "raw_bucket": "data_pipeline",
+  "concept": "Tokenizer encode/decode scaling measured",
+  "what": "The tokenizers v1 release measures encode and decode throughput as input length scales, treating tokenizer speed as a first-class benchmark rather than an afterthought. It reports scaling behavior of the Rust-based tokenizer across workloads.",
+  "why": "Tokenization throughput can bottleneck data preprocessing and inference prefill, so measured scaling informs pipeline capacity planning.",
+  "eli5": "They timed how fast the text-chopping tool works on short and long texts, and published the numbers.",
+  "use_today": "Benchmark your tokenizer's encode/decode throughput on your real workload lengths before assuming it's not the bottleneck.",
+  "facts": [
+   "tokenizers v1",
+   "encode",
+   "decode",
+   "scaling measured"
+  ],
+  "tools": [
+   "Hugging Face tokenizers"
+  ],
+  "sources": [
+   {
+    "url": "https://huggingface.co/blog/tokenizers-v1",
+    "title": "tokenizers v1: encode, decode and scaling, measured",
+    "src": "rss",
+    "date": "Mon, 21 Sep 2026 00:00:00 GMT"
+   }
+  ]
+ },
+ {
+  "id": 17,
+  "bucket": "retrieval_rag",
+  "bucket_title": "Retrieval and RAG",
+  "raw_bucket": "retrieval_rag",
+  "concept": "Training multi-vector (ColBERT-style) embedding models",
+  "what": "Sentence Transformers v6.0 introduces MultiVectorEncoder for ColBERT-style late interaction retrieval, where queries and documents are represented as multiple token-level vectors matched via late interaction rather than a single pooled vector. The guide covers finetuning existing multi-vector models or building one from a base transformer, with dataset formats, loss functions, evaluators, and index optimization.",
+  "why": "Multi-vector retrieval gives finer-grained matching than single-vector embeddings, improving RAG and semantic search quality, and now has first-class training support.",
+  "eli5": "Instead of summarizing a document into one vector, you keep a vector per word and match them more precisely.",
+  "use_today": "Use Sentence Transformers v6.0's MultiVectorEncoder to finetune a ColBERT-style retriever on your domain data.",
+  "facts": [
+   "Sentence Transformers v6.0",
+   "MultiVectorEncoder",
+   "ColBERT-style late interaction"
+  ],
+  "tools": [
+   "Sentence Transformers"
+  ],
+  "sources": [
+   {
+    "url": "https://huggingface.co/blog/train-multi-vector-encoder",
+    "title": "Training and Finetuning Multi-Vector Embedding Models with Sentence Transformers",
+    "src": "rss",
+    "date": "Wed, 26 Aug 2026 00:00:00 GMT"
+   }
+  ]
+ },
+ {
+  "id": 18,
+  "bucket": "retrieval_rag",
+  "bucket_title": "Retrieval and RAG",
+  "raw_bucket": "retrieval_rag",
+  "concept": "Binary and scalar embedding quantization for retrieval",
+  "what": "Embedding quantization compresses embedding vectors using binary (1-bit) and scalar (int8) representations, which can be combined, to reduce memory usage, disk space, and retrieval cost while improving speed. Rescoring with full-precision embeddings can recover accuracy after binary quantization.",
+  "why": "Embeddings struggle to scale at large corpus sizes, and quantization makes retrieval significantly faster and cheaper.",
+  "eli5": "Shrink the long number lists that represent documents into tiny versions so search over millions of documents is faster and cheaper, with a quick re-check to keep quality.",
+  "use_today": "Apply binary quantization with rescoring to your embedding retrieval pipeline to cut memory and latency on large corpora.",
+  "facts": [
+   "41 million Wikipedia texts demo",
+   "binary quantization",
+   "scalar (int8) quantization",
+   "rescoring"
+  ],
+  "tools": [
+   "sentence-transformers (implied by embedding quantization blog)"
+  ],
+  "sources": [
+   {
+    "url": "https://huggingface.co/blog/embedding-quantization",
+    "title": "Binary and Scalar Embedding Quantization for Significantly Faster & Cheaper Retrieval",
+    "src": "rss",
+    "date": "Fri, 22 Mar 2024 00:00:00 GMT"
+   }
+  ]
+ },
+ {
+  "id": 19,
+  "bucket": "agents_tools",
+  "bucket_title": "Agents and tools",
+  "raw_bucket": "agents_tools",
+  "concept": "High-throughput 12B computer-use agent (Holotron)",
+  "what": "Holotron-12B is a 12-billion-parameter model trained to act as a computer-use agent, driving GUIs at high throughput. The post describes training the model to perceive screenshots and emit actions, optimizing for many parallel agent rollouts rather than single interactive sessions.",
+  "why": "High-throughput computer-use agents make large-scale automation and RL data generation economically feasible.",
+  "eli5": "It's an AI that can click around a computer screen on its own, and it's built to run many copies at once.",
+  "use_today": "For browser/GUI automation tasks, benchmark a 12B-class computer-use model before defaulting to much larger proprietary agents.",
+  "facts": [
+   "Holotron-12B",
+   "12B parameters",
+   "computer use agent",
+   "high throughput"
+  ],
+  "tools": [
+   "Holotron-12B"
+  ],
+  "sources": [
+   {
+    "url": "https://huggingface.co/blog/Hcompany/holotron-12b",
+    "title": "Holotron-12B - High Throughput Computer Use Agent",
+    "src": "rss",
+    "date": "Tue, 17 Mar 2026 12:33:39 GMT"
+   }
+  ]
+ },
+ {
+  "id": 20,
+  "bucket": "agents_tools",
+  "bucket_title": "Agents and tools",
+  "raw_bucket": "agents_tools",
+  "concept": "High-throughput computer-use agent via hybrid SSM",
+  "what": "Holotron-12B is a multimodal computer-use model post-trained from NVIDIA Nemotron-Nano-2 VL on a proprietary data mixture, using a hybrid SSM architecture to achieve high-throughput inference for agent workloads, evaluated on agent and localization benchmarks.",
+  "why": "Computer-use agents need many fast inference steps per task, so hybrid SSM architectures offer throughput that transformer-only agents struggle to match.",
+  "eli5": "A 12B model that controls a computer, built with a faster memory-efficient architecture so it can act quickly.",
+  "use_today": "Consider hybrid SSM-based models when you need high step throughput for computer-use or UI-automation agents.",
+  "facts": [
+   "Holotron-12B",
+   "post-trained from NVIDIA Nemotron-Nano-2 VL",
+   "hybrid SSM architecture",
+   "agent and localization benchmarks"
+  ],
+  "tools": [
+   "Holotron-12B",
+   "NVIDIA Nemotron-Nano-2 VL"
+  ],
+  "sources": [
+   {
+    "url": "https://huggingface.co/blog/Hcompany/holotron-12b",
+    "title": "Holotron-12B - High Throughput Computer Use Agent",
+    "src": "rss",
+    "date": "Tue, 17 Mar 2026 12:33:39 GMT"
+   }
+  ]
+ },
+ {
+  "id": 21,
+  "bucket": "evaluation",
+  "bucket_title": "Evaluation",
+  "raw_bucket": "evaluation",
+  "concept": "Edge-budgeted SLM evaluation protocol",
+  "what": "A reproducible benchmarking protocol that evaluates seven SLMs (DistilBERT, MobileBERT, ALBERT, MiniLM, Phi-3 Mini, MobileLLaMA, TinyLLaMA) under controlled edge-like constraints: mobile-class CPU, 1-8 GB shared memory, and intermittent networking. It measures task quality (accuracy/F1 or ROUGE), batch-1 inference latency, and peak memory across four security-critical use cases on five border-relevant datasets. ONNX conversion brings all models within a 2 GB memory envelope, with Phi-3_ONNX maintaining high accuracy while substantially reducing latency.",
+  "why": "It provides a standardized way to compare models under realistic edge constraints rather than idealized server conditions, revealing that memory budget\u2014not accuracy\u2014often gates deployability.",
+  "eli5": "It's a standardized obstacle course for small AI models that mimics a phone's limits, so you can see which ones actually survive on-device.",
+  "use_today": "Adopt the protocol's constraint set (mobile CPU, 1-8 GB memory, batch-1 latency, peak memory) when benchmarking candidate SLMs for on-device deployment.",
+  "facts": [
+   "7 SLMs benchmarked",
+   "5 datasets incl. GTD and FLORES-200",
+   "4 use cases: Watchlist Screening, Threat Detection, Document Triage, Multilingual Routing",
+   "Phi-3 sometimes exceeding 14 GB pre-ONNX"
+  ],
+  "tools": [
+   "DistilBERT",
+   "MobileBERT",
+   "ALBERT",
+   "MiniLM",
+   "Phi-3 Mini",
+   "MobileLLaMA"
+  ],
+  "sources": [
+   {
+    "url": "https://par.nsf.gov/servlets/purl/10653860",
+    "title": "Tiny Models, Tough Limits Benchmarking and Optimizing Small Language Models for Edge Deployment",
+    "src": "web-search",
+    "date": ""
+   }
+  ]
+ },
+ {
+  "id": 22,
+  "bucket": "evaluation",
+  "bucket_title": "Evaluation",
+  "raw_bucket": "evaluation",
+  "concept": "SAEBench: standardized SAE evaluation suite",
+  "what": "SAEBench is a comprehensive benchmark measuring sparse autoencoder performance across eight diverse metrics spanning interpretability, feature disentanglement, and practical applications like unlearning. It ships over 200 open-source SAEs across seven SAE architectures and training algorithms, with an interactive interface for visualizing metric relationships.",
+  "why": "It shows that gains on unsupervised proxy metrics do not reliably translate to better practical performance, enabling nuanced architecture comparisons and scaling-trend study.",
+  "eli5": "It's a standardized report card for the tools that decode what AI models are thinking, showing that old scoring methods didn't predict real usefulness.",
+  "use_today": "Before adopting an SAE variant, check its SAEBench scores on feature disentanglement and unlearning rather than trusting proxy training metrics.",
+  "facts": [
+   "eight diverse metrics",
+   "over 200 open-source SAEs",
+   "seven SAE architectures",
+   "Matryoshka SAEs outperform on feature disentanglement and advantage grows with SAE scale"
+  ],
+  "tools": [
+   "SAEBench",
+   "Matryoshka SAEs",
+   "Neuronpedia"
+  ],
+  "sources": [
+   {
+    "url": "https://proceedings.mlr.press/v267/karvonen25a.html",
+    "title": "SAEBench: A Comprehensive Benchmark for Sparse Autoencoders in Language Model Interpretability",
+    "src": "web-search",
+    "date": ""
+   }
+  ]
+ },
+ {
+  "id": 23,
+  "bucket": "observability_mlops",
+  "bucket_title": "Observability and MLOps",
+  "raw_bucket": "observability_mlops",
+  "concept": "torch.profiler basics for PyTorch profiling",
+  "what": "torch.profiler is PyTorch's built-in instrumentation tool that records CPU and GPU operator-level execution, memory usage, and kernel timings during model runs. Part 1 covers the beginner workflow: wrapping a training/inference loop with profiler context, exporting traces (e.g., Chrome trace format), and reading the results.",
+  "why": "Profiling is the first step to finding bottlenecks \u2014 without operator-level timing you cannot tell whether slowness comes from data loading, CPU ops, or GPU kernels.",
+  "eli5": "It's a stopwatch that tells you exactly which line of your model's code is eating the time.",
+  "use_today": "Wrap one training step in torch.profiler, export a Chrome trace, and identify the single slowest operator this week.",
+  "facts": [
+   "torch.profiler",
+   "Chrome trace export",
+   "CPU and GPU operator timing"
+  ],
+  "tools": [
+   "torch.profiler",
+   "PyTorch"
+  ],
+  "sources": [
+   {
+    "url": "https://huggingface.co/blog/torch-profiler",
+    "title": "Profiling in PyTorch (Part 1): A Beginner's Guide to torch.profiler",
+    "src": "rss",
+    "date": "Fri, 29 May 2026 00:00:00 GMT"
+   }
+  ]
+ },
+ {
+  "id": 24,
+  "bucket": "observability_mlops",
+  "bucket_title": "Observability and MLOps",
+  "raw_bucket": "observability_mlops",
+  "concept": "Profiling attention layers in PyTorch",
+  "what": "Part of a PyTorch profiling series focused on attention mechanisms: using the PyTorch profiler to inspect attention computation, exposing where time and memory are spent inside attention kernels during training or inference. It treats attention as the dominant component to profile and optimize.",
+  "why": "Attention dominates transformer compute and memory, so profiling it is the highest-leverage step in performance tuning.",
+  "eli5": "A guide to using a stopwatch tool that shows exactly where your transformer model wastes time inside its attention math.",
+  "use_today": "Run torch.profiler on your transformer workload and inspect attention kernel time/memory before optimizing anything else.",
+  "facts": [
+   "Profiling in PyTorch (Part 3)",
+   "Attention is all you profile"
+  ],
+  "tools": [
+   "PyTorch profiler",
+   "torch.profiler"
+  ],
+  "sources": [
+   {
+    "url": "https://huggingface.co/blog/torch-attention-profile",
+    "title": "Profiling in PyTorch (Part 3): Attention is all you profile",
+    "src": "rss",
+    "date": "Fri, 10 Jul 2026 00:00:00 GMT"
+   }
+  ]
+ },
+ {
+  "id": 25,
+  "bucket": "security_safety",
+  "bucket_title": "Security and safety",
+  "raw_bucket": "security_safety",
+  "concept": "Three deployment-time amplifiers of prompt injection",
+  "what": "Three deployment-time properties worsen prompt injection: (1) context-window pooling\u2014system prompt, user input, retrieved documents, tool outputs, history, and memory are treated as a single token stream with no enforced trust boundary; (2) memory persistence\u2014an injection written to long-term memory, a RAG corpus, a vector store, or a hosted memory service taints every subsequent session that reads from that store; (3) agentic execution\u2014model output driving tool calls (file system, shell, email, cloud APIs, MCP servers, sub-agents) extends blast radius from the chat surface to whatever the tools can reach, and tool outputs re-enter the context window enabling chained or self-replicating exploits.",
+  "why": "Understanding these amplifiers shows where injection risk compounds in real deployments beyond the chat surface.",
+  "eli5": "The danger grows when the AI mixes everything into one stream, remembers poisoned notes forever, and can act on them with real tools.",
+  "use_today": "Audit agent deployments for memory stores and tool integrations that could persist or execute injected content, and enforce trust boundaries around them.",
+  "facts": [
+   "context-window pooling",
+   "memory persistence taints subsequent sessions",
+   "agentic execution via MCP servers and sub-agents",
+   "chained or self-replicating exploits"
+  ],
+  "tools": [
+   "MCP servers"
+  ],
+  "sources": [
+   {
+    "url": "https://genai.owasp.org/llm2026/llm012026-prompt-injection",
+    "title": "LLM01:2026 Prompt Injection - OWASP Gen AI Security Project",
+    "src": "web-search",
+    "date": ""
+   }
+  ]
+ },
+ {
+  "id": 26,
+  "bucket": "security_safety",
+  "bucket_title": "Security and safety",
+  "raw_bucket": "security_safety",
+  "concept": "Customizable multimodal content safety classification",
+  "what": "Nemotron 3.5 Content Safety is a 4B-parameter model family providing unified multimodal evaluation, global language coverage, custom policy enforcement, and reasoning traces via THINK mode, plus an accompanying safety dataset. It evolved from an English text classifier into specialized models covering new modalities, languages, and inference modes.",
+  "why": "Enterprises need safety classifiers they can tune to their own policies across modalities and languages, not just fixed English text filters.",
+  "eli5": "A safety checker that can look at pictures and text in many languages and be configured with your own rules for what's allowed.",
+  "use_today": "Evaluate Nemotron 3.5 Content Safety with custom policy enforcement for your deployment's moderation needs.",
+  "facts": [
+   "Nemotron 3.5 Content Safety",
+   "4B-parameter model",
+   "Nemotron 3 Content Safety released March 2026",
+   "THINK mode"
+  ],
+  "tools": [
+   "Nemotron 3.5 Content Safety"
+  ],
+  "sources": [
+   {
+    "url": "https://huggingface.co/blog/nvidia/nemotron-3-5-content-safety",
+    "title": "Nemotron 3.5 Content Safety: Customizable Multimodal Safety for Global Enterprise AI",
+    "src": "rss",
+    "date": "Thu, 04 Jun 2026 18:57:45 GMT"
+   }
+  ]
+ },
+ {
+  "id": 27,
+  "bucket": "economics_cost",
+  "bucket_title": "Economics and cost",
+  "raw_bucket": "economics_cost",
+  "concept": "Weighted multi-factor smart routing with classifier cost",
+  "what": "A gateway scores candidate model providers per request using weighted factors: price (0.6), uptime (0.5), throughput (0.3), latency/TTFT (0.075, streaming only), and optional cache preference (0). A small classifier call (e.g., jev-1.13.0, ~$0.0001/call, input-token-priced) decides routing and is logged with the request; sticky-session verdicts and failed classifier calls are free.",
+  "why": "Per-request routing across providers lets you trade cost against reliability and speed automatically instead of pinning one provider.",
+  "eli5": "Your gateway picks the best-priced reliable model for each request, and the tiny 'which model?' decision itself costs about a hundredth of a cent.",
+  "use_today": "If you use LLM Gateway, tune the routing factor weights for your workload and check smartRouting.classifierCost in logs to see routing overhead.",
+  "facts": [
+   "price weight 0.6",
+   "uptime weight 0.5",
+   "throughput weight 0.3",
+   "latency weight 0.075"
+  ],
+  "tools": [
+   "LLM Gateway",
+   "jev-1.13.0"
+  ],
+  "sources": [
+   {
+    "url": "https://docs.llmgateway.io/features/routing",
+    "title": "Routing | LLM Gateway Docs",
+    "src": "web-search",
+    "date": ""
+   }
+  ]
+ },
+ {
+  "id": 28,
+  "bucket": "economics_cost",
+  "bucket_title": "Economics and cost",
+  "raw_bucket": "economics_cost",
+  "concept": "Benchmark-driven LLM deployment configuration selection on SageMaker",
+  "what": "A systematic benchmark of over 60 deployment configurations for Llama 2 on Amazon SageMaker with the Hugging Face LLM Inference Container, varying model sizes, EC2 instance types, and load levels, measuring latency (ms per token) and throughput (tokens per second) to identify optimal setups for three goals: most cost-effective, best throughput, and best latency deployment.",
+  "why": "Choosing instance type and configuration based on measured latency/throughput tradeoffs prevents overpaying for capacity or under-provisioning for latency-sensitive applications.",
+  "eli5": "Test many server setups and pick the cheapest one that's still fast enough, instead of guessing.",
+  "use_today": "Before deploying an LLM, run a similar latency/throughput benchmark across instance types and pick configurations per use case (cost vs throughput vs latency).",
+  "facts": [
+   "over 60 deployment configurations",
+   "Llama 2",
+   "Amazon SageMaker",
+   "Hugging Face LLM Inference Container"
+  ],
+  "tools": [
+   "Amazon SageMaker",
+   "Hugging Face LLM Inference Container"
+  ],
+  "sources": [
+   {
+    "url": "https://huggingface.co/blog/llama-sagemaker-benchmark",
+    "title": "Llama 2 on Amazon SageMaker a Benchmark",
+    "src": "rss",
+    "date": "Tue, 26 Sep 2023 00:00:00 GMT"
+   }
+  ]
+ },
+ {
+  "id": 29,
+  "bucket": "hardware_infra",
+  "bucket_title": "Hardware and infrastructure",
+  "raw_bucket": "hardware_infra",
+  "concept": "Gaudi2 vs A100 accelerator benchmarking",
+  "what": "Habana Gaudi2 is a second-generation AI accelerator with 8 devices per server, each with 96GB memory (vs 32GB on first-gen Gaudi and 80GB on A100). Benchmarks on BERT pre-training, Stable Diffusion inference, and T5-3B fine-tuning via Optimum Habana show Gaudi2 roughly twice as fast as Nvidia A100 80GB for both training and inference.",
+  "why": "Alternative accelerators can materially cut training and inference cost/time, but only if benchmarked on representative workloads.",
+  "eli5": "A challenger chip to Nvidia's GPUs runs popular AI models about twice as fast in these tests.",
+  "use_today": "Benchmark your training jobs on Gaudi2 instances (via Optimum Habana) against your current GPU setup to check cost-performance.",
+  "facts": [
+   "Gaudi2 ~2x faster than A100 80GB for training and inference",
+   "8 devices per server, 96GB each",
+   "benchmarks: BERT pre-training, Stable Diffusion, T5-3B fine-tuning"
+  ],
+  "tools": [
+   "Optimum Habana"
+  ],
+  "sources": [
+   {
+    "url": "https://huggingface.co/blog/habana-gaudi-2-benchmark",
+    "title": "Faster Training and Inference: Habana Gaudi\u00ae2 vs Nvidia A100 80GB",
+    "src": "rss",
+    "date": "Wed, 14 Dec 2022 00:00:00 GMT"
+   }
+  ]
+ },
+ {
+  "id": 30,
+  "bucket": "hardware_infra",
+  "bucket_title": "Hardware and infrastructure",
+  "raw_bucket": "hardware_infra",
+  "concept": "WebGPU kernel library for local AI inference",
+  "what": "A library of 200+ WebGPU kernels packaged as @huggingface/kernels, enabling GPU-accelerated AI inference directly in the browser without native installs. Kernels are reusable compute primitives (e.g., matrix ops, attention) targeting the WebGPU standard.",
+  "why": "Browser-native GPU kernels remove install friction and enable local, private inference in web apps.",
+  "eli5": "A toolbox of ready-made GPU building blocks so AI can run fast inside your web browser.",
+  "use_today": "Try @huggingface/kernels to run model inference client-side in a web app via WebGPU instead of a server.",
+  "facts": [
+   "200+ WebGPU kernels",
+   "@huggingface/kernels",
+   "WebGPU"
+  ],
+  "tools": [
+   "@huggingface/kernels"
+  ],
+  "sources": [
+   {
+    "url": "https://huggingface.co/blog/webgpu-kernels",
+    "title": "Introducing @huggingface/kernels: 200+ WebGPU Kernels for Local AI",
+    "src": "rss",
+    "date": "Tue, 01 Sep 2026 00:00:00 GMT"
+   }
+  ]
+ },
+ {
+  "id": 31,
+  "bucket": "open_questions",
+  "bucket_title": "Open questions",
+  "raw_bucket": "open_questions",
+  "concept": "Mamba adoption gap despite efficiency",
+  "what": "Despite hype that Mamba would replace Transformers and its O(N) training cost with maintained performance, it did not achieve widespread adoption in practice. The community discussion highlights a gap between architectural efficiency claims and real-world uptake.",
+  "why": "Understanding why efficient architectures fail to displace incumbents informs practical model selection and research investment decisions.",
+  "eli5": "Mamba was faster on paper and performed well, but the industry mostly stuck with Transformers anyway\u2014efficiency alone doesn't win.",
+  "use_today": "When evaluating a novel efficient architecture, look beyond benchmark speedups to ecosystem maturity, tooling, and demonstrated production adoption before committing.",
+  "facts": [
+   "O(N) during training",
+   "Mamba did not catch on despite hype"
+  ],
+  "tools": [
+   "Mamba"
+  ],
+  "sources": [
+   {
+    "url": "https://www.reddit.com/r/MachineLearning/comments/1hpg91o/d_why_mamba_did_not_catch_on/",
+    "title": "[D] - Why MAMBA did not catch on? : r/MachineLearning",
+    "src": "web-search",
+    "date": ""
+   }
+  ]
+ },
+ {
+  "id": 32,
+  "bucket": "open_questions",
+  "bucket_title": "Open questions",
+  "raw_bucket": "open_questions",
+  "concept": "Large-scale paper reproduction program",
+  "what": "A systematic effort to reproduce 2,200 ICML papers to test which published results hold under independent reimplementation. The mechanism is re-running experiments from paper descriptions and cataloging which reproduce, which fail, and why.",
+  "why": "Reproduction at scale surfaces which ML results are robust versus fragile, guiding where practitioners should trust published claims.",
+  "eli5": "Scientists tried to redo thousands of published AI experiments from scratch to see which ones actually work as advertised.",
+  "use_today": "Before building on a paper's claimed result, check whether it has been independently reproduced or attempt a minimal replication of its core experiment.",
+  "facts": [
+   "2,200 papers",
+   "ICML"
+  ],
+  "tools": [
+   "Hugging Face open reproductions program"
+  ],
+  "sources": [
+   {
+    "url": "https://huggingface.co/blog/icml-2026-open-reproductions",
+    "title": "What We Learned by Reproducing 2,200 papers from ICML",
+    "src": "rss",
+    "date": "Thu, 13 Aug 2026 00:00:00 GMT"
+   }
+  ]
+ }
+]

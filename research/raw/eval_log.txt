@@ -1,0 +1,14 @@
+========================================================================
+EVAL - deterministic checks against live lane (temperature 0)
+========================================================================
+  arithmetic_17x23     pass=True  1.61s  '391'
+  exact_word           pass=True  0.29s  'banana'
+  json_format          pass=True  1.65s  '{"a": 1, "b": "two"}'
+  exact_ok             pass=True  0.26s  'OK'
+  context_retention    pass=True  1.52s  'ZEPHYR'
+  unit_reasoning       pass=True  0.30s  '90'
+  exact_no             pass=True  0.40s  'NO'
+  counting             pass=True  0.35s  '1 2 3 4 5'
+
+  8/8 passed
+wrote /home/ivzhang/llm-expert-pack/research/raw/eval.json

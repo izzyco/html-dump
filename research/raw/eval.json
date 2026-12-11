@@ -1,0 +1,72 @@
+{
+  "model": "GLM-5.3-Flash-EXL3",
+  "timestamp": "2026-12-11 09:45:25 EST",
+  "passed": 8,
+  "total": 8,
+  "tasks": [
+    {
+      "task": "arithmetic_17x23",
+      "expected_pattern": "391",
+      "response": "391",
+      "pass": true,
+      "elapsed_s": 0.303,
+      "completion_tokens": 3
+    },
+    {
+      "task": "exact_word",
+      "expected_pattern": "(?i)^\\s*banana\\s*$",
+      "response": "banana",
+      "pass": true,
+      "elapsed_s": 0.314,
+      "completion_tokens": 2
+    },
+    {
+      "task": "json_format",
+      "expected_pattern": "\"a\"\\s*:\\s*1",
+      "response": "{\"a\": 1, \"b\": \"two\"}",
+      "pass": true,
+      "elapsed_s": 0.569,
+      "completion_tokens": 13
+    },
+    {
+      "task": "exact_ok",
+      "expected_pattern": "(?i)^\\s*ok\\s*$",
+      "response": "OK",
+      "pass": true,
+      "elapsed_s": 0.318,
+      "completion_tokens": 2
+    },
+    {
+      "task": "context_retention",
+      "expected_pattern": "(?i)zephyr",
+      "response": "ZEPHYR",
+      "pass": true,
+      "elapsed_s": 0.357,
+      "completion_tokens": 5
+    },
+    {
+      "task": "unit_reasoning",
+      "expected_pattern": "90",
+      "response": "90",
+      "pass": true,
+      "elapsed_s": 0.355,
+      "completion_tokens": 2
+    },
+    {
+      "task": "exact_no",
+      "expected_pattern": "(?i)^\\s*no\\s*$",
+      "response": "NO",
+      "pass": true,
+      "elapsed_s": 0.309,
+      "completion_tokens": 2
+    },
+    {
+      "task": "counting",
+      "expected_pattern": "1\\s+2\\s+3\\s+4\\s+5",
+      "response": "1 2 3 4 5",
+      "pass": true,
+      "elapsed_s": 0.478,
+      "completion_tokens": 10
+    }
+  ]
+}

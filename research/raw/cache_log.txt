@@ -1,0 +1,7 @@
+========================================================================
+CACHE - shared-prefix vs cold prompt
+========================================================================
+  cold               prompt_tok=1984 cached=0 wall=2.001s
+  warm_same_prefix   prompt_tok=1984 cached=0 wall=1.8984s
+  different_prefix   prompt_tok=1986 cached=0 wall=2.1569s
+wrote /home/ivzhang/llm-expert-pack/research/raw/cache.json

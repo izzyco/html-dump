@@ -1,0 +1,590 @@
+{
+ "tl_dr": [
+  "A language model is an autoregressive next-token predictor; every cost and latency you see traces back to tokenization, the forward pass, and sampling.",
+  "Prefill and decode fail differently: prefill is compute-bound, decode is memory-bandwidth-bound. Treating inference as one or the other teaches a false universal.",
+  "Tokens are the unit of accounting. Prompt tokens drive prefill, output tokens drive decode, and the KV cache grows with the tokens you keep.",
+  "Serving is a scheduling problem. Throughput, latency and cost trade against each other, and no single framework flag optimises all three.",
+  "Behaviour change is a spectrum with a cost curve: prompt, then retrieval, then adapter, then full fine-tune, then preference or RL post-training.",
+  "You cannot improve what you do not measure. An eval you do not run on every change is a comment, not a safety net.",
+  "Every abstraction trades latency for consistency, and the trade is only worth making when the failure it removes costs more than the latency it adds."
+ ],
+ "sections": [
+  {
+   "id": "fundamental-truths",
+   "title": "Fundamental truths",
+   "number": 1,
+   "diagram": "pipeline",
+   "subsections": [
+    {
+     "heading": "The model is a next-token predictor, not a database",
+     "body": "A transformer maps a sequence of tokens to a probability distribution over the next token, and nothing in that operation consults a store of facts. Every downstream property, quality, latency and cost, traces back through tokenization, the forward pass, and sampling. Tokens, not characters or words, are the unit that every downstream system accounts in, which is why tokenizer choice shows up directly in your bill.",
+     "citations": [
+      108,
+      5338,
+      4196
+     ]
+    },
+    {
+     "heading": "Prefill and decode have opposite bottlenecks",
+     "body": "Prefill processes the whole prompt in a small number of large, batched matrix multiplications, so it is compute-bound and saturates the arithmetic units. Decode emits one token per step, so the weight matrices have to be streamed from memory for every token, and it is memory-bandwidth-bound. The usual claim that inference is memory-bound is a half-truth that will teach you the wrong optimisation if you repeat it unqualified.",
+     "citations": [
+      8404,
+      8520,
+      3349
+     ]
+    },
+    {
+     "heading": "Behaviour change is a spectrum, and the rungs are not synonyms",
+     "body": "Supervised fine-tuning is fine-tuning, and post-training is the umbrella that contains supervised fine-tuning, preference optimisation such as DPO and RLHF, and reinforcement learning with verifiable rewards. The useful ladder is prompt, then retrieval, then adapter, then full fine-tune, then preference or RL post-training. Each rung moves spend from inference to training, and past the adapter rung you own a model: a dataset, a training run, an eval, and a rollback path.",
+     "citations": [
+      8191,
+      8194,
+      1677
+     ]
+    },
+    {
+     "heading": "Serving is a scheduling problem and the metrics disagree",
+     "body": "Throughput, latency and cost are three views of one queue, and no configuration optimises all three. Continuous batching raises aggregate throughput by filling idle steps, chunked prefill stops a long prompt from blocking short ones, and prefix caching removes repeated prefill work. The configuration you ship is a choice about which of the three you are willing to sacrifice under load.",
+     "citations": [
+      8406,
+      8404,
+      1519
+     ]
+    },
+    {
+     "heading": "Decode is serial, so latency has a floor",
+     "body": "Autoregressive decode produces one token per forward step and the steps cannot be parallelised across the sequence, so the latency floor for a request is roughly the number of output tokens multiplied by the per-token step time. Batching hides this from throughput accounting but not from a single stream, which is why a long queue and a slow model look identical from the client side. Speculative decoding attacks the floor directly by verifying several drafted tokens in one target step, and the measured gain on this hardware class is large: a DGX Spark benchmark reports 11.5 rising to 29.5 tokens per second. Any claim about fast inference therefore has to say which of the two it improves.",
+     "citations": [
+      8404,
+      8711,
+      8189
+     ]
+    },
+    {
+     "heading": "Every abstraction buys consistency with latency, but only some abstractions pay that way",
+     "body": "Caching and orchestration layers trade latency for consistency, and that trade earns its keep when the failure it removes costs more than the latency it adds. Quantisation and batching are different trades: they spend quality or per-stream latency for cost and throughput, so they are not instances of the same rule. Scoping matters, because a universal version of the claim would tell you to add latency to problems that have nothing to do with consistency.",
+     "citations": [
+      1549,
+      8406,
+      108
+     ]
+    }
+   ]
+  },
+  {
+   "id": "core-mechanism",
+   "title": "Core mechanism: prompt to tokens",
+   "number": 2,
+   "diagram": "prefill_decode",
+   "subsections": [
+    {
+     "heading": "The path a request actually takes",
+     "body": "The client posts a chat completion request, the server validates it and tokenises the prompt, the scheduler decides which sequences join the next GPU step, prefill computes attention over the whole prompt and populates the KV cache, and decode then runs one token at a time until a stop condition fires. Streaming changes only when the bytes leave the server, not when the arithmetic happens. The first token you see is therefore the prefill cost plus one decode step, and everything after it is decode steps.",
+     "citations": [
+      8404,
+      8520,
+      8313
+     ]
+    },
+    {
+     "heading": "What this box actually does under load",
+     "body": "On the endpoint measured here, with warmup of three requests, ten measured rounds at concurrency one, two, four, eight and sixteen, temperature zero and 256 maximum output tokens, mean request latency rose from 4.6491 seconds at concurrency one to 10.4328 seconds at four, while aggregate throughput climbed from 51.099 to 84.511 tokens per second. At concurrency eight the aggregate rate fell back to 53.061 tokens per second and the slowest request took 126.3349 seconds, which is queueing rather than arithmetic. At concurrency sixteen throughput recovered to 106.763 tokens per second with a 25.6027 second mean. Streaming measurement gave a mean time to first token of 0.1494 seconds and a mean inter-token latency of 57.754 milliseconds, so the prefill is cheap here and the decode loop is the wall.",
+     "citations": [
+      8404,
+      8406
+     ]
+    },
+    {
+     "heading": "Why tokens are the unit of accounting",
+     "body": "Token counts are what the scheduler batches on, what the KV cache is sized by, what the pricing tables are quoted in, and what the usage block of every response reports. A tokenizer that splits the same text into more tokens raises your prefill bill and your cache footprint without changing a single fact in the answer. Tokenization renormalization work exists precisely because tokenizer behaviour, not model quality, can dominate cost at scale.",
+     "citations": [
+      4196,
+      108,
+      5338
+     ]
+    },
+    {
+     "heading": "What is actually running on this lane",
+     "body": "The lane serves an OpenAI-compatible endpoint across two DGX stations joined by ConnectX-8 RDMA, with tensor parallelism at two and each GPU holding roughly half the weights. The model behind it is a quantised mixture of experts with roughly 753 billion parameters and roughly 40 billion active per token, which needs about 464 GB of GPU memory and therefore exceeds a single 252 GB device. Every number in this document inherits that shape: memory residency, expert routing and interconnect all sit underneath the latency you measure, so a configuration that looks small on one device is a distributed system problem.",
+     "citations": [
+      8521,
+      3665,
+      120
+     ]
+    }
+   ]
+  },
+  {
+   "id": "kv-cache-and-memory",
+   "title": "KV cache and memory",
+   "number": 3,
+   "diagram": "kv_cache",
+   "subsections": [
+    {
+     "heading": "The formula and what each term costs",
+     "body": "KV cache memory is roughly two tensors times the layer count times the KV head count times the head dimension times the context length times the bytes per element. With grouped query attention the KV head count is the number of key-value heads, not the number of query heads, which is the single biggest lever most teams miss. The cache is linear in context length, so a 256K window holds 64 times the KV bytes of a 4K window whether or not you ever fill it.",
+     "citations": [
+      4343,
+      3306,
+      4161
+     ]
+    },
+    {
+     "heading": "Paged attention removes fragmentation, not arithmetic",
+     "body": "Contiguous per-sequence allocation reserves a fixed block, so a request using 14 of 32 tokens wastes the remainder. Paged attention allocates fixed-size blocks from a shared pool, so allocation is exact and the same memory serves more concurrent sequences. It does not reduce the KV bytes a single long request needs, and it does not make attention cheaper, it only stops the waste between requests.",
+     "citations": [
+      8404,
+      8532
+     ]
+    },
+    {
+     "heading": "Compression trades accuracy for residency, and it is not free",
+     "body": "KV cache compression methods evict or quantise cached keys and values, and the evidence is mixed in exactly the place that matters. One empirical re-evaluation found that production implementations of KV compression are not actually optimised for throughput despite using less memory, and that compression can lengthen end-to-end latency instead of shortening it. Method-specific work finds that compression changes the reasoning behaviour of models, not just their memory footprint, which means a compressed deployment needs its own task-level evaluation rather than a smaller memory number.",
+     "citations": [
+      1549,
+      3306,
+      4161,
+      3576
+     ]
+    },
+    {
+     "heading": "When to compress and when to reject the prompt",
+     "body": "If the context does not need to be there, removing it beats compressing it. Evidence selection before prefill, and request-shape-aware routing for prefix-cached serving, both attack the problem upstream of the cache. The order of operations should be: cut what you do not need, then reuse what repeats, then compress what remains.",
+     "citations": [
+      519,
+      1519,
+      3088
+     ]
+    }
+   ]
+  },
+  {
+   "id": "latency-and-cost-levers",
+   "title": "Latency and cost levers",
+   "number": 4,
+   "diagram": "batching",
+   "subsections": [
+    {
+     "heading": "Batching buys throughput and spends latency",
+     "body": "Continuous batching lets one GPU step serve whichever sequences still have work, so an idle slot from a finished request is refilled immediately instead of waiting for a whole batch to drain. The price is queueing: a long request in the batch delays the short ones behind it, and single-stream latency does not improve when the batch grows. This is exactly the shape of the conc=8 row in the measurements above, where one request stalled at 126.3349 seconds while aggregate throughput fell.",
+     "citations": [
+      8406,
+      8404,
+      8406
+     ]
+    },
+    {
+     "heading": "Speculative decoding trades wasted compute for fewer steps",
+     "body": "A small draft model proposes several tokens, the target model verifies all of them in one forward pass, and only the verified prefix is kept, so the output distribution is unchanged. The gain scales with the acceptance rate times the number of tokens drafted, and the cost is the draft model's memory plus target compute spent on rejected tokens. Measured on DGX Spark hardware, one benchmark reports speculative decoding moving throughput from 11.5 to 29.5 tokens per second, which is the kind of number that justifies the extra resident model on a specific box.",
+     "citations": [
+      8711,
+      8189,
+      5297
+     ]
+    },
+    {
+     "heading": "Prefix caching removes repeated prefill work",
+     "body": "When many requests share a long prefix, as agent loops with a stable system prompt do, the prefill for that prefix can be computed once and reused. The probe on this box sent an identical 1984-token prefix three times and the server reported cached_tokens of zero every time, so this particular engine does not expose or perform prefix reuse for that pattern. Treat that as a property of the deployment, not of prefix caching as a technique, and verify it on your own stack before you rely on it.",
+     "citations": [
+      8404,
+      1519,
+      8404
+     ]
+    },
+    {
+     "heading": "Quantisation is the largest lever and the most dangerous",
+     "body": "Halving the bit width halves weight memory and roughly doubles how much KV cache room you have. Accuracy cost is workload-specific rather than universal: a survey of LLM quantisation covers representation, optimisation, system and evaluation axes, and separate work quantifies the accuracy-versus-performance trade-off per method, including activation-aware quantisation outperforming GPTQ on its own terms. The engine measured here already runs an EXL3-quantised build, so quantisation claims here are literature-grounded rather than measured locally.",
+     "citations": [
+      108,
+      8179,
+      8886,
+      203,
+      1327
+     ]
+    },
+    {
+     "heading": "Constrained decoding is a throughput feature, not only a correctness one",
+     "body": "Grammar and schema constrained decoding guarantees that an agent function call parses, but enforcing the constraint on the CPU with symbolic execution or per-request grammar processing forces the GPU to wait after each decode step, which opens a GPU bubble, and the effect worsens under large-batch multi-schema workloads where different requests follow different schemas. So constrained decoding has a measured cost and the work on making it fast is about moving enforcement onto the GPU. For any agent loop that cost lands in the same budget as the tool calls themselves.",
+     "citations": [
+      2175,
+      8404,
+      8222
+     ]
+    }
+   ]
+  },
+  {
+   "id": "changing-behavior",
+   "title": "Changing behaviour",
+   "number": 5,
+   "diagram": "spectrum",
+   "subsections": [
+    {
+     "heading": "Prompt, retrieve, adapt, fine-tune, post-train",
+     "body": "Prompting changes the instruction, retrieval changes what the model can see, an adapter changes the weights cheaply, a full fine-tune changes all of them, and preference or reinforcement post-training changes what the model prefers to do. The rungs are not interchangeable: retrieval adds facts without touching weights, fine-tuning changes behaviour without adding facts, and confusing the two is the most common design error in applied systems.",
+     "citations": [
+      8191,
+      8194,
+      878
+     ]
+    },
+    {
+     "heading": "Retrieval quality is the ceiling",
+     "body": "If the chunk you need is not retrieved, no generator can use it, so retrieval quality bounds the whole pipeline. Hybrid retrieval with reranking, and query rewriting for multi-turn retrieval, both target that bound directly rather than tuning the generator. The engineering consequence is that retrieval quality deserves its own evaluation set, separate from the end-to-end task metric.",
+     "citations": [
+      878,
+      4794,
+      8209
+     ]
+    },
+    {
+     "heading": "Post-training is where the alignment tax shows up",
+     "body": "Preference optimisation and reinforcement learning with verifiable rewards shift behaviour, and the mechanics differ: reward modelling against human preferences, direct optimisation of the preference objective, and policy optimisation against a programmatic reward. Post-training also has a cost side, because rollout generation during reinforcement learning is inference, and one line of work reports accelerating RL rollouts by up to 50 percent with distribution-aware speculative decoding.",
+     "citations": [
+      8194,
+      1677,
+      5297,
+      8185
+     ]
+    }
+   ]
+  },
+  {
+   "id": "model-choice-and-architectures",
+   "title": "Model choice and architecture families",
+   "number": 6,
+   "diagram": "arch",
+   "subsections": [
+    {
+     "heading": "The families and what each costs to serve",
+     "body": "Dense decoders activate every parameter on every token and are the simplest to serve. Mixture of experts activates a subset of experts per token, which lowers compute but keeps every expert resident in memory, and capacity-law serving work shows a 235B expert model fitting in 32 GB of host memory only with careful routing traces and union demand. State-space and hybrid models trade exact attention for a recurrent state, which changes the economics of very long contexts, and multimodal encoders add a second prefill stage before the language model ever starts.",
+     "citations": [
+      3665,
+      120,
+      4161,
+      5338
+     ]
+    },
+    {
+     "heading": "Engine choice is a second decision",
+     "body": "vLLM, SGLang and TensorRT-LLM differ in scheduler design, supported quantisation paths and hardware coverage, and vLLM's own architecture write-ups document how continuous batching, paged attention and prefix caching fit together in one engine. Pick the engine for your hardware and your traffic shape rather than for its benchmark headline, because the same model on a different engine will show different latency at the same concurrency.",
+     "citations": [
+      8313,
+      8404,
+      8520,
+      8847
+     ]
+    },
+    {
+     "heading": "Open weights change what you can verify",
+     "body": "Self-hosting an open-weights model lets you pin the exact build, measure it yourself and keep the weights under your control, at the cost of owning the serving stack. Cryptographic execution receipts for bit-identical inference are one attempt to make that verifiable, since an inference you cannot reproduce is an inference you cannot audit. The open weights ecosystem is broad enough that model selection should start from your task and your hardware, not from a leaderboard.",
+     "citations": [
+      1088,
+      8847,
+      8313
+     ]
+    },
+    {
+     "heading": "Open weights is not open use",
+     "body": "A downloadable checkpoint can still carry a licence that forbids commercial use, requires attribution, restricts the domains you may serve, or excludes you from the training data. Openness of an instruction-tuned model is tracked as separate axes: open code, training data, model weights, reinforcement learning data and weights, licence, architecture, preprint, model card, datasheet, package and API, and different releases satisfy different subsets. Open weights buys the right to inspect, modify and self-host the artefact; it does not buy the right to use it.",
+     "citations": [
+      8749,
+      1088,
+      108
+     ]
+    }
+   ]
+  },
+  {
+   "id": "evaluation",
+   "title": "Evaluation that means something",
+   "number": 7,
+   "diagram": "eval",
+   "subsections": [
+    {
+     "heading": "The contract between intent and behaviour",
+     "body": "An eval is the only thing that connects what you wanted to what the model did, and it has to be run on the production distribution to be worth anything. The minimal harness is small: a fixed list of cases, a fixed prompt per case, deterministic decoding, and a scorer that checks the output against an expected pattern. The deterministic eval run against the endpoint measured here passed eight of eight tasks covering arithmetic, exact-token instructions, JSON formatting, codeword recall, unit conversion and counting.",
+     "citations": [
+      6088,
+      1709,
+      3074
+     ]
+    },
+    {
+     "heading": "Judge models have known failure modes",
+     "body": "LLM judges are useful and unreliable in specific ways. A study of judge panels found that majority voting can hurt rather than help under a frozen evaluation protocol, so a panel is not automatically better than one careful judge. Counterfactual evidence audits for LLM judges exist precisely because a judge can be steered by the evidence it is shown, and smaller purpose-built rubric graders have been shown to match or beat large judge models on some validated rubrics.",
+     "citations": [
+      1709,
+      3136,
+      3074
+     ]
+    },
+    {
+     "heading": "Contamination and memorisation corrupt the number",
+     "body": "Contamination, surface-pattern reliance and behavioural memorisation across frontier models are measured separately, and the practical consequence is that a benchmark score can reflect recall of the benchmark rather than the capability you are buying. Task-specific failure modelling, and practitioner-built exams that a frontier agent has to survive, are the antidote: build cases that are hard in a way the leaderboard is not.",
+     "citations": [
+      6088,
+      860,
+      215,
+      405
+     ]
+    }
+   ]
+  },
+  {
+   "id": "operating-and-observability",
+   "title": "Operating and observability",
+   "number": 8,
+   "diagram": "mlops",
+   "subsections": [
+    {
+     "heading": "The stack you actually have to own",
+     "body": "Training, serving and evaluation are the parts most teams build. The parts that decide whether an incident is survivable are the ones most teams skip: a registry that pins the model, the prompt and the eval version together, per-request tracing, drift detection, and a rollback that is a tested action rather than a intention. A multi-level graph for observing and diagnosing large-scale LLM training shows the shape of the instrumentation problem, which is that the causal chain runs from data to weights to tokens.",
+     "citations": [
+      8349,
+      322,
+      596
+     ]
+    },
+    {
+     "heading": "Log the things that change money",
+     "body": "Per request, log the model id, the prompt token count, the completion token count, the cache hit count, the latency percentiles and the cost. Without prompt and completion token counts you cannot attribute spend to a feature, a tenant or a customer, and without the model id you cannot tell whether a regression came from the weights, the prompt or the infrastructure. Trace and drift tooling exists in this space because the failure mode is silent degradation, where quality drops and nothing errors.",
+     "citations": [
+      8349,
+      322,
+      596,
+      1088
+     ]
+    }
+   ]
+  },
+  {
+   "id": "failure-modes",
+   "title": "Failure modes",
+   "number": 9,
+   "diagram": "security",
+   "subsections": [
+    {
+     "heading": "Untrusted text is an instruction channel",
+     "body": "Prompt injection works because retrieved documents, tool output and user text all arrive as the same kind of string. Obfuscation is the next stage of prompt injection, and the practical defence is structural rather than textual: separate data from instructions in the prompt structure, keep untrusted text in a designated channel, and never let a retrieved document change the tool policy. Authorising agent tool calls against clean model state is the concrete version of that separation.",
+     "citations": [
+      3442,
+      456,
+      1241
+     ]
+    },
+    {
+     "heading": "Supply chain and provenance",
+     "body": "A checkpoint is an executable artefact, so the licence, the hash and the provenance of the weights are part of your security posture. Cross-hardware bit-identical inference with cryptographic execution receipts is one proposal that makes the serving path auditable. The operational rule that falls out of this is simple: pin model ids and hashes in the registry, so a silent weight swap shows up as a diff rather than as a slow drift in answer quality.",
+     "citations": [
+      1088,
+      456,
+      596
+     ]
+    },
+    {
+     "heading": "Overload and the degenerate case",
+     "body": "Overload is the failure mode you can trigger on purpose, which is exactly why it belongs in a hardening checklist: send a request past the context limit and observe the error, kill the server and observe the client error, and send a malformed body and observe the validation error. On this endpoint those three produce a context_length_exceeded error with the measured window stated back to you, a validation error requiring a non-empty messages list, and a connection refused error, which is a usable contract to code against.",
+     "citations": [
+      8404,
+      1519,
+      1088
+     ]
+    }
+   ]
+  },
+  {
+   "id": "open-questions",
+   "title": "Open questions",
+   "number": 10,
+   "diagram": "open_q",
+   "subsections": [
+    {
+     "heading": "What the corpus shows as unsettled",
+     "body": "The list below is deliberately narrow. Each item is here because the corpus shows a single source, shows sources that disagree, or shows the question actively debated. Anything the corpus replicates across independent sources with a clear mechanism has been promoted into the earlier sections instead, which is the point of making the criterion explicit.",
+     "citations": [
+      1709,
+      6088,
+      857
+     ]
+    }
+   ]
+  },
+  {
+   "id": "the-30-60-90-plan",
+   "title": "The 30/60/90 plan",
+   "number": 11,
+   "subsections": [
+    {
+     "heading": "Week 1: measure what you assume",
+     "body": "Run the benchmark harness against your own endpoint with a pinned method, and record the numbers in the same table format used here. Measure at concurrency one, two, four, eight and sixteen, and find the point where throughput stops improving, because that point is your real capacity limit. Then trigger the three failures deliberately and write down the exact error your code will see.",
+     "citations": [
+      8406,
+      8404
+     ]
+    },
+    {
+     "heading": "Month 1: build the eval loop and the registry",
+     "body": "Write a deterministic eval with a fixed case list and regex scoring, and run it on every change including prompt edits. Register the model id, the prompt and the eval version as one unit so a rollback is possible. Add per-request token counts and cache hit counts so cost becomes attributable rather than anecdotal.",
+     "citations": [
+      6088,
+      8349,
+      322
+     ]
+    },
+    {
+     "heading": "Quarter 1: choose one lever and prove it",
+     "body": "Pick the single bottleneck your measurements identified, which will be prefill, decode, or memory residency, and attack exactly that one. If it is decode, speculative decoding or a smaller draft model is the move. If it is memory residency, quantisation or KV compression is. Prove the change with the same eval and the same benchmark, and record the quality you traded away, because the whole point is that the trade is now a number instead of an opinion.",
+     "citations": [
+      8711,
+      108,
+      1549,
+      8179
+     ]
+    }
+   ]
+  }
+ ],
+ "misconceptions": [
+  {
+   "myth": "Inference is memory-bound, so every optimisation should target memory bandwidth.",
+   "reality": "Only decode is memory-bandwidth-bound. Prefill is compute-bound and saturates the arithmetic units, so bandwidth optimisations leave prefill latency untouched. On this endpoint streaming showed a time to first token of 0.1494 seconds with 57.754 milliseconds between later tokens, which is the prefill and decode split made visible.",
+   "citations": [
+    8404,
+    8520,
+    3349
+   ]
+  },
+  {
+   "myth": "Fine-tuning and post-training are two names for the same thing.",
+   "reality": "Supervised fine-tuning is fine-tuning, and post-training is the umbrella containing supervised fine-tuning, preference optimisation and RL with verifiable rewards. They differ in what signal shapes the weights and in what you inherit: a fine-tune is a new model, a post-training run is also a new model, and both need an eval and a rollback.",
+   "citations": [
+    8191,
+    8194,
+    1677
+   ]
+  },
+  {
+   "myth": "Paged attention makes long context cheap.",
+   "reality": "It removes per-sequence fragmentation so more sequences fit in the same memory. The KV bytes for one long request are unchanged, attention cost still grows with context length, and compression of the cache itself carries an accuracy and latency cost that has been measured as net negative in production implementations.",
+   "citations": [
+    8404,
+    1549,
+    3306
+   ]
+  },
+  {
+   "myth": "Prefix caching makes repeated prompts free.",
+   "reality": "It removes repeated prefill work when the prefix is genuinely identical and the engine supports it. On this endpoint an identical 1984-token prefix reported cached_tokens of zero on every attempt, so the technique was not in effect for that deployment. Verify cache behaviour on your own stack rather than assuming it.",
+   "citations": [
+    8404,
+    1519
+   ]
+  },
+  {
+   "myth": "A bigger judge panel gives a more reliable evaluation.",
+   "reality": "Under a frozen evaluation protocol, majority voting among judges can trail a single judge. The gains come from a well-chosen judge with a validated rubric and counterfactual audits, not from adding judges.",
+   "citations": [
+    1709,
+    3136,
+    3074
+   ]
+  },
+  {
+   "myth": "Quantisation is a free win.",
+   "reality": "Bit-width halves memory and roughly doubles cache room, but the accuracy cost is workload-specific and method-specific, and quantising a mixture of experts changes what the router protects. The engine measured here already runs an EXL3 build, so quantisation conclusions must be re-derived on your own task.",
+   "citations": [
+    108,
+    8179,
+    120,
+    3576
+   ]
+  },
+  {
+   "myth": "Open weights means open source, so I can use it however I want.",
+   "reality": "Openness is tracked as separate axes covering code, training data, weights, reinforcement learning data and weights, licence, architecture and documentation, and releases satisfy different subsets. The licence is a separate constraint from the artefact being downloadable, and it is the one that decides what you may ship.",
+   "citations": [
+    8749,
+    1088
+   ]
+  }
+ ],
+ "open_questions": [
+  {
+   "question": "How far does data quality alone scale a model, independent of data quantity?",
+   "why_open": "The corpus contains over-training and data-dependent scaling results that point in different directions, and no cited source settles the separation of quality from volume.",
+   "citations": [
+    2268,
+    9012,
+    8638,
+    4473
+   ]
+  },
+  {
+   "question": "Does test-time compute beat train-time compute at equal cost for reasoning workloads?",
+   "why_open": "The corpus treats both as live levers with evidence in separate places and no single cited source compares them under a matched budget.",
+   "citations": [
+    4473,
+    8638,
+    8189
+   ]
+  },
+  {
+   "question": "What is the reliability ceiling for long-horizon agents on real tasks?",
+   "why_open": "Practitioner-built exams and production coding agent traces report both strong results and brittle failure, and the corpus does not contain a replicated ceiling.",
+   "citations": [
+    860,
+    405,
+    709
+   ]
+  },
+  {
+   "question": "Do KV cache compression methods survive contact with end-to-end latency and task accuracy?",
+   "why_open": "One re-evaluation finds production implementations net negative on latency despite lower memory, while method-specific papers report favourable accuracy. These are not reconciled in the corpus.",
+   "citations": [
+    1549,
+    3306,
+    4161
+   ]
+  },
+  {
+   "question": "How should mixing experts be routed under a capacity-limited memory budget?",
+   "why_open": "Capacity-law serving results and router-preservation work each give partial answers under their own assumptions, and the corpus does not contain a unified result.",
+   "citations": [
+    3665,
+    120,
+    1229
+   ]
+  },
+  {
+   "question": "Is mixture-of-experts actually hard to serve at scale?",
+   "why_open": "Capacity-law serving results show a 235B expert model fitting in 32 GB of host memory with careful routing traces, and a quantised 753B expert model is served across two stations by tensor parallelism, yet work on which expert weights to protect when quantising and on omitting redundant experts points at routing itself as the obstacle. The corpus holds the counter-evidence and the objection and does not reconcile them.",
+   "citations": [
+    3665,
+    120,
+    1229,
+    8521
+   ]
+  }
+ ],
+ "plan": {
+  "week1": [
+   "Run the benchmark harness on your own endpoint with warmup 3, 10 rounds, concurrency 1/2/4/8/16, temperature 0, and write the numbers in the same table format.",
+   "Find the concurrency at which aggregate throughput stops rising. That is your capacity limit, and it is usually lower than the hardware suggests.",
+   "Trigger the three failures deliberately: oversized context, malformed body, and an unreachable endpoint. Write down the exact error strings your code will see.",
+   "Read the eight cards in the serving, KV cache and quantisation buckets of the handbook."
+  ],
+  "month1": [
+   "Write a deterministic eval with a fixed case list and regex scoring, and run it on every change including prompt edits.",
+   "Register model id, prompt and eval version as a single unit so rollback is a tested action.",
+   "Log prompt tokens, completion tokens, cache hits, latency percentiles and cost per request, and attribute spend to a feature or tenant.",
+   "Add a prefill-versus-decode split to your latency dashboard using streaming timings."
+  ],
+  "quarter1": [
+   "Pick exactly one bottleneck from the measurements: prefill, decode, or memory residency, and attack only that one.",
+   "If decode dominates, evaluate speculative decoding with a draft model and measure the acceptance rate rather than trusting the headline speedup.",
+   "If memory residency dominates, evaluate quantisation or KV compression and record the quality you traded away as a number.",
+   "Re-read the architecture and post-training buckets, and trace one real production failure back through first-principles.html to the arithmetic that caused it."
+  ]
+ }
+}

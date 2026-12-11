@@ -1,0 +1,30 @@
+{
+  "model": "GLM-5.3-Flash-EXL3",
+  "timestamp": "2026-12-11 09:45:26 EST",
+  "failures": [
+    {
+      "failure": "oversized_context",
+      "status": 400,
+      "body_head": "{\"error\": {\"message\": \"This server's maximum context length is 1048576 tokens, but the rendered prompt has 2000007 tokens and leaves no room for a reply, which exceeds the context window. Compact or shorten the conversation.\", \"type\": \"invalid_request_error\", \"param\": \"messages\", \"code\": \"context_length_exceeded\"}}"
+    },
+    {
+      "failure": "malformed_no_messages",
+      "status": 400,
+      "body_head": "{\"error\": {\"message\": \"messages must be a non-empty list\", \"type\": \"invalid_request_error\"}}"
+    },
+    {
+      "failure": "unknown_model",
+      "status": 200,
+      "body_head": "{\"id\": \"chatcmpl-e2c66977658df2de37df062f6a306aff\", \"object\": \"chat.completion\", \"created\": 1797000325, \"model\": \"GLM-5.3-Flash-EXL3\", \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"# Understanding the Conversion: 0.\"}, \"finish_reason\": \"length\"}], \"usage\": {\"prompt_tokens\": 7, \"completion_tokens\": 8, \"total_tokens\": 15, \"prompt_tokens_details\": {\"cached_tokens\": 0}, \"completion_tokens_details\": {\"reasoning_tokens\": 0}}, \"exact_mode\": \"exact\", \"tensorfold\": {\"enable_thinki"
+    },
+    {
+      "failure": "bad_temperature_type",
+      "status": 400,
+      "body_head": "{\"error\": {\"message\": \"temperature must be a finite number or null\", \"type\": \"invalid_request_error\"}}"
+    },
+    {
+      "failure": "endpoint_unreachable",
+      "error": "URLError: <urlopen error [Errno 111] Connection refused>"
+    }
+  ]
+}

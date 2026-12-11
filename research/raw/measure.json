@@ -1,0 +1,137 @@
+{
+  "model": "GLM-5.3-Flash-EXL3",
+  "timestamp": "2026-12-11 10:09:16 EST",
+  "gpu_state": "0, NVIDIA GB10, [N/A], [N/A], 86 %, 580.173.02",
+  "method": {
+    "warmup": 3,
+    "rounds": 10,
+    "concurrency": [
+      1,
+      2,
+      4,
+      8,
+      16
+    ],
+    "temperature": 0,
+    "max_tokens": 256,
+    "n_prompts": 20,
+    "client": "python urllib + ThreadPoolExecutor, single host"
+  },
+  "results": {
+    "1": {
+      "concurrency": 1,
+      "n_requests": 10,
+      "total_wall_s": 69.228,
+      "req_latency_mean_s": 6.9217,
+      "req_latency_p50_s": 7.1156,
+      "req_latency_max_s": 9.9086,
+      "throughput_tok_s": 34.321,
+      "throughput_req_s": 0.144,
+      "completion_tokens_total": 2376,
+      "round_wall_s": [
+        2.9651,
+        4.1131,
+        8.8,
+        6.8363,
+        6.5318,
+        8.1065,
+        7.0365,
+        7.1968,
+        7.7322,
+        9.9096
+      ]
+    },
+    "2": {
+      "concurrency": 2,
+      "n_requests": 20,
+      "total_wall_s": 111.488,
+      "req_latency_mean_s": 10.4169,
+      "req_latency_p50_s": 11.0081,
+      "req_latency_max_s": 13.6013,
+      "throughput_tok_s": 44.274,
+      "throughput_req_s": 0.179,
+      "completion_tokens_total": 4936,
+      "round_wall_s": [
+        4.7198,
+        10.7724,
+        10.3973,
+        10.9559,
+        13.6026,
+        12.7674,
+        11.8747,
+        12.0895,
+        11.7023,
+        12.6053
+      ]
+    },
+    "4": {
+      "concurrency": 4,
+      "n_requests": 40,
+      "total_wall_s": 206.104,
+      "req_latency_mean_s": 17.3716,
+      "req_latency_p50_s": 17.697,
+      "req_latency_max_s": 32.3895,
+      "throughput_tok_s": 47.898,
+      "throughput_req_s": 0.194,
+      "completion_tokens_total": 9872,
+      "round_wall_s": [
+        13.533,
+        14.5553,
+        18.8388,
+        20.3268,
+        24.5022,
+        18.3118,
+        32.3911,
+        25.5035,
+        19.1037,
+        19.0375
+      ]
+    },
+    "8": {
+      "concurrency": 8,
+      "n_requests": 80,
+      "total_wall_s": 387.708,
+      "req_latency_mean_s": 27.097,
+      "req_latency_p50_s": 26.3291,
+      "req_latency_max_s": 54.7939,
+      "throughput_tok_s": 50.925,
+      "throughput_req_s": 0.206,
+      "completion_tokens_total": 19744,
+      "round_wall_s": [
+        27.529,
+        35.0196,
+        25.131,
+        40.316,
+        37.1151,
+        34.4102,
+        51.1044,
+        39.6215,
+        54.7985,
+        42.662
+      ]
+    },
+    "16": {
+      "concurrency": 16,
+      "n_requests": 160,
+      "total_wall_s": 772.274,
+      "req_latency_mean_s": 56.6641,
+      "req_latency_p50_s": 58.0506,
+      "req_latency_max_s": 89.365,
+      "throughput_tok_s": 51.132,
+      "throughput_req_s": 0.207,
+      "completion_tokens_total": 39488,
+      "round_wall_s": [
+        56.1172,
+        58.376,
+        70.3725,
+        86.8157,
+        83.8488,
+        80.1177,
+        89.3715,
+        78.4241,
+        86.3038,
+        82.5267
+      ]
+    }
+  }
+}

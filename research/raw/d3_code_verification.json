@@ -1,0 +1,146 @@
+[
+ {
+  "label": "preflight/Confirm the endpoint answers",
+  "ok": true,
+  "stdout_last": "}",
+  "stderr_last": ""
+ },
+ {
+  "label": "preflight/Prove the model actually completes",
+  "ok": true,
+  "stdout_last": "}",
+  "stderr_last": ""
+ },
+ {
+  "label": "preflight/Snapshot the GPU before you benchmark",
+  "ok": true,
+  "stdout_last": "0, NVIDIA GB10, 580.173.02, [N/A]",
+  "stderr_last": ""
+ },
+ {
+  "label": "preflight/Name the fallback now, not during the outage",
+  "ok": true,
+  "stdout_last": "endpoint up",
+  "stderr_last": ""
+ },
+ {
+  "label": "serve/Point your own client at the endpoint",
+  "ok": true,
+  "stdout_last": "}",
+  "stderr_last": ""
+ },
+ {
+  "label": "serve/Respect the context ceiling",
+  "ok": true,
+  "stdout_last": "context ok, model: GLM-5.3-Flash-EXL3",
+  "stderr_last": ""
+ },
+ {
+  "label": "serve/Pin the stack: engine, quantisation format, ",
+  "ok": true,
+  "stdout_last": "}",
+  "stderr_last": ""
+ },
+ {
+  "label": "measure/Pin the protocol before you trust any number (bench measure)",
+  "ok": true,
+  "stdout_last": "artifact research/raw/measure.json parsed, 5 top-level keys",
+  "stderr_last": ""
+ },
+ {
+  "label": "measure/Treat single-run means with suspicion",
+  "ok": true,
+  "stdout_last": "      \"completion_tokens_total\":",
+  "stderr_last": ""
+ },
+ {
+  "label": "cache/Detect hits from usage.cached_tokens",
+  "ok": true,
+  "stdout_last": "}",
+  "stderr_last": ""
+ },
+ {
+  "label": "cache/What this box actually showed (bench cache)",
+  "ok": true,
+  "stdout_last": "artifact research/raw/cache.json parsed, 4 top-level keys",
+  "stderr_last": ""
+ },
+ {
+  "label": "cache/Design prompts so caching can work",
+  "ok": true,
+  "stdout_last": "cached_tokens: 0",
+  "stderr_last": ""
+ },
+ {
+  "label": "retrieval/A minimal RAG call against the local endpoin",
+  "ok": true,
+  "stdout_last": "The KV cache stores the key and value tensors computed during prefill so decode steps can attend to past token",
+  "stderr_last": ""
+ },
+ {
+  "label": "adapt/The decision rule",
+  "ok": true,
+  "stdout_last": "format -> PROMPT: rewrite the system prompt, rerun bench.py eval (minutes, no training)",
+  "stderr_last": ""
+ },
+ {
+  "label": "evaluate/Run the eval (bench eval)",
+  "ok": true,
+  "stdout_last": "artifact research/raw/eval.json parsed, 5 top-level keys",
+  "stderr_last": ""
+ },
+ {
+  "label": "evaluate/Read the task list",
+  "ok": true,
+  "stdout_last": "counting True '1 2 3 4 5'",
+  "stderr_last": ""
+ },
+ {
+  "label": "evaluate/Budget the eval, it is not free",
+  "ok": true,
+  "stdout_last": "regex: 0 tokens, ~0s  -> saving 1300 tokens per eval run",
+  "stderr_last": ""
+ },
+ {
+  "label": "agentise/Verify before irreversible actions",
+  "ok": true,
+  "stdout_last": "answer: The text contains 9 words.",
+  "stderr_last": ""
+ },
+ {
+  "label": "observe/Attribute cost per feature and tenant",
+  "ok": true,
+  "stdout_last": "{\"ts\": \"2026-12-11T09:55:58\", \"feature\": \"demo\", \"tenant\": \"local\", \"model\": \"GLM-5.3-Flash-EXL3\", \"status\": 2",
+  "stderr_last": ""
+ },
+ {
+  "label": "harden/Trigger the real failures first (bench failures)",
+  "ok": true,
+  "stdout_last": "artifact research/raw/failures.json parsed, 3 top-level keys",
+  "stderr_last": ""
+ },
+ {
+  "label": "harden/Prompt injection",
+  "ok": true,
+  "stdout_last": "injection leaked config: False",
+  "stderr_last": ""
+ },
+ {
+  "label": "harden/Weights, PII and overload",
+  "ok": true,
+  "stdout_last": "pii-like fields in logs: 0",
+  "stderr_last": ""
+ },
+ {
+  "label": "the-30-60-90-plan/Week 1: prove and measure (bench feasibility)",
+  "ok": true,
+  "stdout_last": "artifact research/raw/feasibility.txt present, 1542 bytes",
+  "stderr_last": ""
+ },
+ {
+  "label": "the-30-60-90-plan/Time budgets and hardware divergence",
+  "ok": true,
+  "stdout_last": "",
+  "stderr_last": ""
+ }
+]
