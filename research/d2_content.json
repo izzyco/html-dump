@@ -17,7 +17,7 @@
    "subsections": [
     {
      "heading": "The model is a next-token predictor, not a database",
-     "body": "A transformer maps a sequence of tokens to a probability distribution over the next token, and nothing in that operation consults a store of facts. Every downstream property, quality, latency and cost, traces back through tokenization, the forward pass, and sampling. Tokens, not characters or words, are the unit that every downstream system accounts in, which is why tokenizer choice shows up directly in your bill.",
+     "body": "A transformer maps a sequence of tokens to a probability distribution over the next token, and nothing in that operation consults a store of facts. Every downstream property, quality, latency and cost, traces back through tokenization, the forward pass, and sampling. Tokens, not characters or words, are the unit that every downstream system accounts in, which is why tokenizer choice shows up directly in your bill: measurements from a production coding agent show that most of the tokens billed are chosen by the harness around the model rather than by the model itself [709][833].",
      "citations": [
       108,
       5338,
@@ -29,8 +29,7 @@
      "body": "Prefill processes the whole prompt in a small number of large, batched matrix multiplications, so it is compute-bound and saturates the arithmetic units. Decode emits one token per step, so the weight matrices have to be streamed from memory for every token, and it is memory-bandwidth-bound. The usual claim that inference is memory-bound is a half-truth that will teach you the wrong optimisation if you repeat it unqualified.",
      "citations": [
       8404,
-      8520,
-      3349
+      8520
      ]
     },
     {
@@ -53,7 +52,7 @@
     },
     {
      "heading": "Decode is serial, so latency has a floor",
-     "body": "Autoregressive decode produces one token per forward step and the steps cannot be parallelised across the sequence, so the latency floor for a request is roughly the number of output tokens multiplied by the per-token step time. Batching hides this from throughput accounting but not from a single stream, which is why a long queue and a slow model look identical from the client side. Speculative decoding attacks the floor directly by verifying several drafted tokens in one target step, and the measured gain on this hardware class is large: a DGX Spark benchmark reports 11.5 rising to 29.5 tokens per second. Any claim about fast inference therefore has to say which of the two it improves.",
+     "body": "Autoregressive decode produces one token per forward step and the steps cannot be parallelised across the sequence, so the latency floor for a request is roughly the number of output tokens multiplied by the per-token step time. Batching hides this from throughput accounting but not from a single stream, which is why a long queue and a slow model look identical from the client side. Speculative decoding attacks the floor directly by verifying several drafted tokens in one target step, and one independent DGX Spark benchmark of a 27B dense model reports throughput rising from 11.5 to 29.5 tokens per second [8711]. Any claim about fast inference therefore has to say which of the two it improves.",
      "citations": [
       8404,
       8711,
@@ -96,7 +95,7 @@
     },
     {
      "heading": "Why tokens are the unit of accounting",
-     "body": "Token counts are what the scheduler batches on, what the KV cache is sized by, what the pricing tables are quoted in, and what the usage block of every response reports. A tokenizer that splits the same text into more tokens raises your prefill bill and your cache footprint without changing a single fact in the answer. Tokenization renormalization work exists precisely because tokenizer behaviour, not model quality, can dominate cost at scale.",
+     "body": "Token counts are what the scheduler batches on, what the KV cache is sized by, what the pricing tables are quoted in, and what the usage block of every response reports. A tokenizer that splits the same text into more tokens raises your prefill bill and your cache footprint without changing a single fact in the answer. The cost side is measured rather than assumed: a production coding agent study attributes most billed tokens to harness decisions about tools, search results and effort, and a cross-provider study documents six ways the cost of coding agents gets measured wrongly [709][833].",
      "citations": [
       4196,
       108,
@@ -105,7 +104,7 @@
     },
     {
      "heading": "What is actually running on this lane",
-     "body": "The lane serves an OpenAI-compatible endpoint across two DGX stations joined by ConnectX-8 RDMA, with tensor parallelism at two and each GPU holding roughly half the weights. The model behind it is a quantised mixture of experts with roughly 753 billion parameters and roughly 40 billion active per token, which needs about 464 GB of GPU memory and therefore exceeds a single 252 GB device. Every number in this document inherits that shape: memory residency, expert routing and interconnect all sit underneath the latency you measure, so a configuration that looks small on one device is a distributed system problem.",
+     "body": "NVIDIA reports serving the full NVFP4 GLM-5.3, a mixture of experts with 753 billion parameters and 40 billion active per token, across two GB300 DGX stations joined by ConnectX-8 RDMA with tensor parallelism at two, because the weights need about 464 GB and a single 252 GB device cannot hold them [8521]. The endpoint measured in this document is not that deployment: it is one GB10 host, spark-44e7, serving GLM-5.3-Flash-EXL3. The two share the same shape of problem, which is that memory residency, expert routing and interconnect all sit underneath the latency you measure, and a configuration that looks small on one device is a distributed system problem in general [3665][120].",
      "citations": [
       8521,
       3665,
@@ -122,7 +121,7 @@
    "subsections": [
     {
      "heading": "The formula and what each term costs",
-     "body": "KV cache memory is roughly two tensors times the layer count times the KV head count times the head dimension times the context length times the bytes per element. With grouped query attention the KV head count is the number of key-value heads, not the number of query heads, which is the single biggest lever most teams miss. The cache is linear in context length, so a 256K window holds 64 times the KV bytes of a 4K window whether or not you ever fill it.",
+     "body": "KV cache memory is roughly two tensors times the layer count times the KV head count times the head dimension times the context length times the bytes per element. With grouped query attention the KV head count is the number of key-value heads, not the number of query heads, and using the query head count in that formula is the common mistake. The cache is linear in context length, so a 256K window holds 64 times the KV bytes of a 4K window whether or not you ever fill it.",
      "citations": [
       4343,
       3306,
@@ -139,12 +138,11 @@
     },
     {
      "heading": "Compression trades accuracy for residency, and it is not free",
-     "body": "KV cache compression methods evict or quantise cached keys and values, and the evidence is mixed in exactly the place that matters. One empirical re-evaluation found that production implementations of KV compression are not actually optimised for throughput despite using less memory, and that compression can lengthen end-to-end latency instead of shortening it. Method-specific work finds that compression changes the reasoning behaviour of models, not just their memory footprint, which means a compressed deployment needs its own task-level evaluation rather than a smaller memory number.",
+     "body": "KV cache compression methods evict or quantise cached keys and values, and the evidence is mixed in exactly the place that matters. The gap is between the prototype and the engine: methods that modify the shape, data type or content of the KV cache show large throughput gains and latency reductions in research prototypes, yet they rarely make it into production serving engines, because rewriting a method against engine internals is a steep curve and each injected optimisation adds maintenance overhead [1338]. Method-specific work also finds that compression changes the reasoning behaviour of models, not just their memory footprint, which means a compressed deployment needs its own task-level evaluation rather than a smaller memory number.",
      "citations": [
       1549,
       3306,
-      4161,
-      3576
+      4161
      ]
     },
     {
@@ -166,7 +164,7 @@
    "subsections": [
     {
      "heading": "Batching buys throughput and spends latency",
-     "body": "Continuous batching lets one GPU step serve whichever sequences still have work, so an idle slot from a finished request is refilled immediately instead of waiting for a whole batch to drain. The price is queueing: a long request in the batch delays the short ones behind it, and single-stream latency does not improve when the batch grows. This is exactly the shape of the conc=8 row in the measurements above, where one request stalled at 126.3349 seconds while aggregate throughput fell.",
+     "body": "Continuous batching lets one GPU step serve whichever sequences still have work, so an idle slot from a finished request is refilled immediately instead of waiting for a whole batch to drain. Against static batching that also reduced p50 latency rather than only raising throughput, because requests stop waiting for a whole batch to drain [8406]. What continuous batching cannot do is shorten the decode floor of a single stream, and under real load the queue still grows: a long request delays the short ones behind it, and per-request latency rises with the batch. This is exactly the shape of the conc=8 row in the measurements above, where one request stalled at 126.3349 seconds while aggregate throughput fell.",
      "citations": [
       8406,
       8404,
@@ -175,7 +173,7 @@
     },
     {
      "heading": "Speculative decoding trades wasted compute for fewer steps",
-     "body": "A small draft model proposes several tokens, the target model verifies all of them in one forward pass, and only the verified prefix is kept, so the output distribution is unchanged. The gain scales with the acceptance rate times the number of tokens drafted, and the cost is the draft model's memory plus target compute spent on rejected tokens. Measured on DGX Spark hardware, one benchmark reports speculative decoding moving throughput from 11.5 to 29.5 tokens per second, which is the kind of number that justifies the extra resident model on a specific box.",
+     "body": "A small draft model proposes several tokens, the target model verifies all of them in one forward pass, and only the verified prefix is kept, so the output distribution is unchanged. The gain scales with the acceptance rate times the number of tokens drafted, and the cost is the draft model's memory plus target compute spent on rejected tokens. One independent DGX Spark benchmark of a 27B dense model reports speculative decoding moving throughput from 11.5 to 29.5 tokens per second [8711], which is the kind of number that justifies the extra resident model on that specific box and model.",
      "citations": [
       8711,
       8189,
@@ -184,16 +182,16 @@
     },
     {
      "heading": "Prefix caching removes repeated prefill work",
-     "body": "When many requests share a long prefix, as agent loops with a stable system prompt do, the prefill for that prefix can be computed once and reused. The probe on this box sent an identical 1984-token prefix three times and the server reported cached_tokens of zero every time, so this particular engine does not expose or perform prefix reuse for that pattern. Treat that as a property of the deployment, not of prefix caching as a technique, and verify it on your own stack before you rely on it.",
+     "body": "When many requests share a long prefix, as agent loops with a stable system prompt do, the prefill for that prefix can be computed once and reused. The probe on this box sent an identical 1984-token prefix three times and the server reported cached_tokens of zero every time, so this particular engine does not expose or perform prefix reuse for that pattern. Treat that as a property of the deployment, not of prefix caching as a technique, and verify it on your own stack before you rely on it. The failure mode to watch for is silent: byte-level changes in how the prefix is serialised can collapse the cache hit rate to zero without any error being raised [1549].",
      "citations": [
-      8404,
       1519,
+      1549,
       8404
      ]
     },
     {
-     "heading": "Quantisation is the largest lever and the most dangerous",
-     "body": "Halving the bit width halves weight memory and roughly doubles how much KV cache room you have. Accuracy cost is workload-specific rather than universal: a survey of LLM quantisation covers representation, optimisation, system and evaluation axes, and separate work quantifies the accuracy-versus-performance trade-off per method, including activation-aware quantisation outperforming GPTQ on its own terms. The engine measured here already runs an EXL3-quantised build, so quantisation claims here are literature-grounded rather than measured locally.",
+     "heading": "Quantisation: the biggest memory lever, with a workload-specific accuracy cost",
+     "body": "Halving the bit width halves weight memory, which frees proportional headroom for the KV cache when weights dominate residency rather than the context. Accuracy cost is workload-specific rather than universal: a survey of LLM quantisation covers representation, optimisation, system and evaluation axes, and separate work quantifies the accuracy-versus-performance trade-off per method, including activation-aware quantisation outperforming GPTQ on its own terms. The engine measured here already runs an EXL3-quantised build, so quantisation claims here are literature-grounded rather than measured locally.",
      "citations": [
       108,
       8179,
@@ -257,7 +255,7 @@
    "subsections": [
     {
      "heading": "The families and what each costs to serve",
-     "body": "Dense decoders activate every parameter on every token and are the simplest to serve. Mixture of experts activates a subset of experts per token, which lowers compute but keeps every expert resident in memory, and capacity-law serving work shows a 235B expert model fitting in 32 GB of host memory only with careful routing traces and union demand. State-space and hybrid models trade exact attention for a recurrent state, which changes the economics of very long contexts, and multimodal encoders add a second prefill stage before the language model ever starts.",
+     "body": "Dense decoders activate every parameter on every token and are the simplest to serve. Mixture of experts activates a subset of experts per token, which lowers compute but keeps every expert resident in memory, and capacity-law serving work shows a 235B expert model served from 32 GB of host memory by streaming experts from NVMe, with routing traces and union demand driving the caching, at sub-token-per-second CPU decode. State-space and hybrid models trade exact attention for a recurrent state, which changes the economics of very long contexts, and multimodal encoders add a second prefill stage before the language model ever starts.",
      "citations": [
       3665,
       120,
@@ -303,7 +301,7 @@
    "subsections": [
     {
      "heading": "The contract between intent and behaviour",
-     "body": "An eval is the only thing that connects what you wanted to what the model did, and it has to be run on the production distribution to be worth anything. The minimal harness is small: a fixed list of cases, a fixed prompt per case, deterministic decoding, and a scorer that checks the output against an expected pattern. The deterministic eval run against the endpoint measured here passed eight of eight tasks covering arithmetic, exact-token instructions, JSON formatting, codeword recall, unit conversion and counting.",
+     "body": "An eval is the only systematic check that connects what you wanted to what the model did, and it has to run on your production distribution to be worth anything, which is where the measurement pitfalls in production agent evaluation show up [833][709]. The minimal harness is small: a fixed list of cases, a fixed prompt per case, deterministic decoding, and a scorer that checks the output against an expected pattern. The deterministic eval run against the endpoint measured here passed eight of eight tasks; the task list, the model response for each task and the pass count are recorded verbatim in research/raw/eval.json and the task definitions live in build/bench.py.",
      "citations": [
       6088,
       1709,
@@ -348,12 +346,13 @@
     },
     {
      "heading": "Log the things that change money",
-     "body": "Per request, log the model id, the prompt token count, the completion token count, the cache hit count, the latency percentiles and the cost. Without prompt and completion token counts you cannot attribute spend to a feature, a tenant or a customer, and without the model id you cannot tell whether a regression came from the weights, the prompt or the infrastructure. Trace and drift tooling exists in this space because the failure mode is silent degradation, where quality drops and nothing errors.",
+     "body": "Per request, log the model id, the prompt token count, the completion token count, the cache hit count, the latency percentiles and the cost. Without prompt and completion token counts you cannot attribute spend to a feature, a tenant or a customer, and without the model id you cannot tell whether a regression came from the weights, the prompt or the infrastructure. Getting that attribution wrong is a known measurement failure, not a hypothetical [833][709]. Trace and drift tooling exists in this space because the failure mode is silent degradation, where quality drops and nothing errors.",
      "citations": [
       8349,
       322,
       596,
-      1088
+      833,
+      709
      ]
     }
    ]
@@ -369,17 +368,14 @@
      "body": "Prompt injection works because retrieved documents, tool output and user text all arrive as the same kind of string. Obfuscation is the next stage of prompt injection, and the practical defence is structural rather than textual: separate data from instructions in the prompt structure, keep untrusted text in a designated channel, and never let a retrieved document change the tool policy. Authorising agent tool calls against clean model state is the concrete version of that separation.",
      "citations": [
       3442,
-      456,
-      1241
+      456
      ]
     },
     {
      "heading": "Supply chain and provenance",
-     "body": "A checkpoint is an executable artefact, so the licence, the hash and the provenance of the weights are part of your security posture. Cross-hardware bit-identical inference with cryptographic execution receipts is one proposal that makes the serving path auditable. The operational rule that falls out of this is simple: pin model ids and hashes in the registry, so a silent weight swap shows up as a diff rather than as a slow drift in answer quality.",
+     "body": "A checkpoint is an executable artefact, so the licence, the hash and the provenance of the weights are part of your security posture. Cross-hardware bit-identical inference with cryptographic execution receipts is one proposal that makes the serving path auditable. The operational rule that falls out of this is simple: pin model ids and hashes in the registry, so a silent weight swap shows up as a diff rather than as a slow drift in answer quality [1088].",
      "citations": [
-      1088,
-      456,
-      596
+      1088
      ]
     },
     {
@@ -394,8 +390,8 @@
    ]
   },
   {
-   "id": "open-questions",
-   "title": "Open questions",
+   "id": "unsettled",
+   "title": "What the corpus shows as unsettled",
    "number": 10,
    "diagram": "open_q",
    "subsections": [
@@ -403,9 +399,13 @@
      "heading": "What the corpus shows as unsettled",
      "body": "The list below is deliberately narrow. Each item is here because the corpus shows a single source, shows sources that disagree, or shows the question actively debated. Anything the corpus replicates across independent sources with a clear mechanism has been promoted into the earlier sections instead, which is the point of making the criterion explicit.",
      "citations": [
-      1709,
-      6088,
-      857
+      2268,
+      9012,
+      8638,
+      4473,
+      860,
+      405,
+      709
      ]
     }
    ]
@@ -451,8 +451,7 @@
    "reality": "Only decode is memory-bandwidth-bound. Prefill is compute-bound and saturates the arithmetic units, so bandwidth optimisations leave prefill latency untouched. On this endpoint streaming showed a time to first token of 0.1494 seconds with 57.754 milliseconds between later tokens, which is the prefill and decode split made visible.",
    "citations": [
     8404,
-    8520,
-    3349
+    8520
    ]
   },
   {
@@ -466,11 +465,11 @@
   },
   {
    "myth": "Paged attention makes long context cheap.",
-   "reality": "It removes per-sequence fragmentation so more sequences fit in the same memory. The KV bytes for one long request are unchanged, attention cost still grows with context length, and compression of the cache itself carries an accuracy and latency cost that has been measured as net negative in production implementations.",
+   "reality": "Compression of the cache itself carries an accuracy cost that is workload-specific, and the methods that show throughput and latency gains in research prototypes rarely reach production engines because of integration and maintenance cost.",
    "citations": [
     8404,
-    1549,
-    3306
+    3306,
+    1338
    ]
   },
   {
@@ -522,10 +521,11 @@
   },
   {
    "question": "Does test-time compute beat train-time compute at equal cost for reasoning workloads?",
-   "why_open": "The corpus treats both as live levers with evidence in separate places and no single cited source compares them under a matched budget.",
+   "why_open": "Train-time compute has its own scaling evidence, including over-training regimes [2268][4473], and test-time compute has separate work on allocating it [1454], but the corpus holds no source that compares the two under a matched cost budget. The comparison is unreconciled rather than settled.",
    "citations": [
+    2268,
     4473,
-    8638,
+    1454,
     8189
    ]
   },
@@ -540,9 +540,9 @@
   },
   {
    "question": "Do KV cache compression methods survive contact with end-to-end latency and task accuracy?",
-   "why_open": "One re-evaluation finds production implementations net negative on latency despite lower memory, while method-specific papers report favourable accuracy. These are not reconciled in the corpus.",
+   "why_open": "Methods that change KV cache shape, data type or content show throughput and latency gains in research prototypes but rarely reach production engines because of integration and maintenance cost, while method-specific papers report favourable accuracy. These are not reconciled in the corpus.",
    "citations": [
-    1549,
+    1338,
     3306,
     4161
    ]
@@ -558,7 +558,7 @@
   },
   {
    "question": "Is mixture-of-experts actually hard to serve at scale?",
-   "why_open": "Capacity-law serving results show a 235B expert model fitting in 32 GB of host memory with careful routing traces, and a quantised 753B expert model is served across two stations by tensor parallelism, yet work on which expert weights to protect when quantising and on omitting redundant experts points at routing itself as the obstacle. The corpus holds the counter-evidence and the objection and does not reconcile them.",
+   "why_open": "Capacity-law serving results show a 235B expert model served from 32 GB of host memory by streaming experts from NVMe at sub-token-per-second CPU decode, and a quantised 753B expert model is served across two stations by tensor parallelism, yet work on which expert weights to protect when quantising and on omitting redundant experts points at routing itself as the obstacle. The corpus holds the counter-evidence and the objection and does not reconcile them.",
    "citations": [
     3665,
     120,

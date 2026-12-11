@@ -43,6 +43,7 @@ def check(path):
     prose = re.sub(r"(?is)<pre\b.*?</pre>", " ", h)
     prose = re.sub(r"(?is)<code\b.*?</code>", " ", prose)
     prose = re.sub(r"(?is)<ol class=\"srclist\">.*?</ol>", " ", prose)
+    prose = re.sub(r"(?is)<div class=\"srcs\">.*?</div>", " ", prose)
     hits = [p for p in PLACEHOLDERS if p in prose]
     if hits:
         fails.append(f"placeholders: {hits}")

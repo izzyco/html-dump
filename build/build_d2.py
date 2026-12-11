@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Build D2: first-principles.html — dense, cited, with inline SVG figures."""
-import json, os, sys
+import json
+import os
+import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import house
@@ -10,7 +12,6 @@ import citeblocks as cb
 ROOT = "/home/ivzhang/llm-expert-pack"
 RES = os.path.join(ROOT, "research")
 OUT = os.path.join(ROOT, "first-principles.html")
-
 CONTENT = os.path.join(RES, "d2_content.json")
 
 
@@ -42,9 +43,10 @@ def main():
 <tr><td>16</td><td class="num">25.6027 s</td><td class="num">23.4616 s</td><td class="num">39.0211 s</td><td class="num">106.763</td><td class="num">0.433</td></tr>
 </tbody></table>
 <p class="mono" style="font-size:11.5px;color:var(--ink-faint)">Method: warmup 3, 10 rounds, 20 distinct
-prompts, temperature 0, max_tokens 256, single host, python urllib + ThreadPoolExecutor. The conc=8
-row is the interesting one: aggregate throughput falls below the conc=4 row and one request stalls at
-126.3349 s, which is queueing, not compute.</p>
+prompts, temperature 0, max_tokens 256, single host, python urllib + ThreadPoolExecutor. req/s is requests
+divided by the total wall time for that concurrency level; tok/s is completion tokens divided by the same
+wall time. The conc=8 row is the interesting one: aggregate throughput falls below the conc=4 row and one
+request stalls at 126.3349 s, which is queueing, not compute.</p>
 <p class="mono" style="font-size:11.5px;color:var(--ink-faint)">Streaming: TTFT mean 0.1494 s, p50
 0.1316 s, inter-token latency mean 57.754 ms, 17.714 streamed tok/s. Prompt cache probe:
 <code>usage.cached_tokens</code> stayed at <b>0</b> across cold, repeated-identical-prefix, and
@@ -52,6 +54,7 @@ changed-prefix requests, so this engine reports no prefix-cache hits.</p>
 </div>""")
 
     # ---------- sections ----------
+    nfig = 0
     for s in secs:
         num = s.get("number", 0)
         parts.append(f'<h2 id="{s["id"]}"><span class="num">{num:02d}</span>'
@@ -60,6 +63,7 @@ changed-prefix requests, so this engine reports no prefix-cache hits.</p>
             key = s["diagram"]
             if key in diagrams.FIGURES:
                 parts.append(diagrams.FIGURES[key]())
+                nfig += 1
             else:
                 print(f"  WARN unknown diagram {key}", file=sys.stderr)
         for sub in s.get("subsections", []):
@@ -83,8 +87,9 @@ changed-prefix requests, so this engine reports no prefix-cache hits.</p>
         parts.append("</tbody></table>")
 
     # ---------- open questions ----------
+    # id is distinct from the section id so the two anchors never collide
     if c.get("open_questions"):
-        parts.append('<h2 id="open-questions"><span class="num">91</span>Open questions</h2>')
+        parts.append('<h2 id="open-questions-detail"><span class="num">91</span>The open questions</h2>')
         parts.append('<p class="lead">A question is listed here when the corpus shows it is '
                      'single-sourced, actively contradicted, or openly debated. That is the '
                      'criterion, not vibes: if two independent sources agree and the mechanism is '
@@ -96,21 +101,7 @@ changed-prefix requests, so this engine reports no prefix-cache hits.</p>
                          f'<p><strong>{cb.inline_md(q["question"])}</strong></p>'
                          f'<p>{cb.inline_md(q.get("why_open",""))} {src}</p></div>')
 
-    # ---------- plan ----------
-    plan = c.get("plan") or {}
-    if plan:
-        parts.append('<h2 id="plan"><span class="num">92</span>The 30/60/90 plan</h2>')
-        parts.append('<div class="grid2">')
-        for label, key in (("Week 1", "week1"), ("Month 1", "month1"), ("Quarter 1", "quarter1")):
-            items = plan.get(key) or []
-            if not items:
-                continue
-            li = "".join(f"<li>{cb.inline_md(x)}</li>" for x in items)
-            parts.append(f'<div><div class="mono" style="font-size:11px;color:var(--ink-faint);'
-                         f'letter-spacing:.08em;text-transform:uppercase">{label}</div>'
-                         f'<ul>{li}</ul></div>')
-        parts.append("</div>")
-
+    # the 30/60/90 plan lives in section 11 (the-30-60-90-plan) so it is not duplicated here
     body = "\n".join(parts)
 
     # citations + sources
@@ -129,12 +120,12 @@ changed-prefix requests, so this engine reports no prefix-cache hits.</p>
         "The LLM Serving Stack From First Principles",
         "How a prompt becomes tokens on a GPU: tokenization, the forward pass, KV cache, batching, "
         "and the arithmetic that decides your latency and your bill.",
-        [("Sections", len(secs)), ("Sources", len(ids)), ("Figures", len(dg_used)),
+        [("Sections", len(secs)), ("Sources", len(ids)), ("Figures", nfig),
          ("As of", "2026-12-11"), ("Measured on", "spark-44e7 / GB10")],
         toc, body)
     open(OUT, "w", encoding="utf-8").write(out)
     print(f"wrote {OUT} ({len(out)} bytes, {len(secs)} sections, {len(ids)} sources, "
-          f"{len(dg_used)} figures)")
+          f"{nfig} figures)")
 
 
 if __name__ == "__main__":

@@ -156,17 +156,18 @@ def fig_kv_cache():
     b.append(_t(0, 22, "KV CACHE MEMORY", "dim"))
     b.append(_t(10, 50, "KV bytes = 2 x layers x heads x head_dim x ctx x dtype_bytes", "n"))
     b.append(_t(10, 72, "for GQA: heads means KV heads (query heads / group size), not query heads", "s"))
-    bars = [("1K ctx", 40), ("8K ctx", 320), ("64K ctx", 2560)]
-    maxv = 2560
+    bars = [("1K ctx", 1), ("8K ctx", 8), ("64K ctx", 64)]
+    maxv = 64
     for i, (lab, v) in enumerate(bars):
         y = 100 + i * 46
         bw = 620 * v / maxv
         b.append(_t(10, y + 20, lab, "s"))
         b.append(f'<rect x="110" y="{y}" width="{max(6,bw):.1f}" height="26" rx="3" class="{"bg" if i==2 else "bx"}"/>')
-        b.append(_t(120 + max(6, bw), y + 19, f"{v} MB", "n"))
-    b.append(_t(10, 250, "ctx grows 8x  ->  KV cache grows 8x  ->  memory, not FLOPs, is the wall", "s"))
+        b.append(_t(120 + max(6, bw), y + 19, f"{v}x", "n"))
+    b.append(_t(10, 250, "context grows 8x  ->  KV cache grows 8x  ->  memory, not FLOPs, is the wall", "s"))
     b.append(_arrow(110, 268, 830, 268, "lg"))
-    return fig("".join(b), "KV cache memory scaling", "Figure: KV cache grows linearly with context length")
+    return fig("".join(b), "KV cache memory scaling",
+               "Figure: KV cache grows linearly with context length, relative to a 1K context")
 
 
 def fig_paged_attention():
