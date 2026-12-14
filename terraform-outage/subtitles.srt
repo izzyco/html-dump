@@ -1,0 +1,211 @@
+1
+00:00:03,800 --> 00:00:08,926
+Right now, a lot of engineering teams cannot change their own infrastructure.
+
+2
+00:00:08,926 --> 00:00:13,660
+Not because AWS is down. Not because of a bad deploy.
+
+3
+00:00:13,660 --> 00:00:21,138
+Because the tool that holds the keys got switched off. On purpose. By the company that makes it.
+
+4
+00:00:21,138 --> 00:00:34,500
+HashiCorp pulled the plug on HCP Terraform on December 9th, after finding an intruder inside it. As I record this, it has been dark for four days, and there is no return date.
+
+5
+00:00:34,500 --> 00:00:44,724
+But the outage is not the story. The story is how this started: two robot accounts, a pull request nobody merged, and one Saturday afternoon.
+
+6
+00:00:44,724 --> 00:00:49,457
+And the scariest part is a question HashiCorp still hasn't answered.
+
+7
+00:00:52,057 --> 00:00:55,222
+Let's go back to Saturday, December 5th.
+
+8
+00:00:55,222 --> 00:01:10,152
+At 13:59 UTC, a new branch appears in the Vault repository on GitHub. It comes from a bot. A real HashiCorp bot account, the kind that does boring housekeeping all day. Except somebody else is driving it.
+
+9
+00:01:10,152 --> 00:01:23,905
+Over the next few hours, two of these hijacked bots push branches and workflows into twelve HashiCorp repositories. Vault. Packer. And the Terraform providers for AWS, Azure and Google. The ones basically everybody uses.
+
+10
+00:01:23,905 --> 00:01:38,443
+Here's the clever part. Nothing got merged. Nothing needed to be. The existing CI pipelines saw a new branch, did what they were built to do, and ran the attacker's code with the pipeline's secrets attached.
+
+11
+00:01:38,443 --> 00:01:50,628
+And what secrets? According to the researchers who found it, release signing credentials, a Terraform Registry token, cloud keys. The stuff you use to ship software to the entire industry.
+
+12
+00:01:50,628 --> 00:02:00,852
+And remember who this is. HashiCorp is part of IBM now. This isn't a scrappy startup. It's one of the best-resourced infrastructure vendors on earth.
+
+13
+00:02:00,852 --> 00:02:13,821
+HashiCorp says it caught the activity that same day. But the public heard about it on December 7th, after a security company published first. HashiCorp froze new releases and started rotating credentials.
+
+14
+00:02:13,821 --> 00:02:21,692
+Then came Wednesday. HashiCorp updates the same bulletin with one new line: unauthorized access inside HCP Terraform. Service suspended.
+
+15
+00:02:21,692 --> 00:02:32,308
+Hours later, the public Terraform Registry starts throwing errors for about three hours. HashiCorp hasn't linked that to the breach, but the timing calmed nobody down.
+
+16
+00:02:32,308 --> 00:02:40,963
+So is it all the same attacker? Hold on to that question, because the answer is worse than yes or no.
+
+17
+00:02:43,563 --> 00:02:48,689
+To see why this matters, think about what HCP Terraform actually is.
+
+18
+00:02:48,689 --> 00:03:11,462
+It's not a website that runs a command for you. It is a vault of everything. Your state files, which describe every resource you own and often contain secrets in plain text. Your cloud credentials, the ones that can create and destroy production. Your connection to your source code. Tokens for agents running inside your private network.
+
+19
+00:03:11,462 --> 00:03:16,588
+In other words, it is the control plane for your control plane.
+
+20
+00:03:16,588 --> 00:03:31,518
+So when HashiCorp turns it off, you don't just lose a dashboard. You can't plan. You can't apply. You can't even read your own state through the platform. Your infrastructure still runs. You just can't steer it.
+
+21
+00:03:31,518 --> 00:03:44,487
+Now imagine you have an incident of your own this week. A bad security group. A database that needs to scale. You're doing it by hand in the console, like it's 2012.
+
+22
+00:03:44,487 --> 00:03:56,279
+Some teams are reportedly asking support to hand over their state files so they can run Terraform locally. Others are rebuilding state from scratch, one import at a time.
+
+23
+00:03:56,279 --> 00:04:01,797
+Four days. For a lot of companies, that's most of a sprint, frozen.
+
+24
+00:04:01,797 --> 00:04:18,296
+And this is the trade the whole industry made. We took thousands of separate sets of cloud keys and stacked them in one place, because it was convenient. That made life easier for us. It also made one very attractive target.
+
+25
+00:04:18,296 --> 00:04:30,088
+By the way, the self-hosted folks are fine. HashiCorp says self-managed Terraform and Vault are not affected. Which raises an awkward question about who was actually the careful one.
+
+26
+00:04:30,088 --> 00:04:37,959
+But availability is the small problem. The big one is trust. And that brings us to the signing keys.
+
+27
+00:04:40,559 --> 00:04:49,607
+When you run terraform init, Terraform downloads a provider and checks its signature. If the signature matches HashiCorp's key, it's trusted. Done.
+
+28
+00:04:49,607 --> 00:04:56,301
+Now ask the uncomfortable question. What does that check do if somebody else has the key?
+
+29
+00:04:56,301 --> 00:05:07,702
+Nothing. A release signed with a stolen key passes. A poisoned AWS provider would install itself on every laptop and every pipeline that asked for the latest version.
+
+30
+00:05:07,702 --> 00:05:24,200
+To be fair to HashiCorp, they say that did not happen. Their investigation found no evidence the signing key was taken or misused, and they say published releases are verified authentic. That's the good news, and it is real good news.
+
+31
+00:05:24,200 --> 00:05:48,934
+Here's the bad news. Look at what was sitting in those pipelines to begin with. Researchers found one long-lived bot token referenced in seventeen public workflows. They also say cloud keys printed into public build logs were still downloadable five days later. And the malicious commits were signed with a forged IBM-domain identity, so at a glance they looked like they belonged.
+
+32
+00:05:48,934 --> 00:06:01,511
+That's not a zero-day. That's not a nation-state magic trick. That's standing credentials, in CI, with too much reach. Every one of us has some of that in our own repos.
+
+33
+00:06:01,511 --> 00:06:08,597
+And your lock file helps less than you think. It pins providers. It does not pin modules.
+
+34
+00:06:08,597 --> 00:06:29,409
+Then there's the silence. At one point the incident page went more than two days without an update. HashiCorp has said a small subset of customers was affected and notified. It has not said how the attacker got into HCP Terraform, what they touched, or whether the two incidents are even connected.
+
+35
+00:06:29,409 --> 00:06:39,633
+So if you're a customer who didn't get an email, are you safe? Or just not confirmed yet? Nobody outside the company can tell you.
+
+36
+00:06:39,633 --> 00:06:45,544
+Now, there's one detail in the attacker's behaviour that I can't stop thinking about.
+
+37
+00:06:48,144 --> 00:06:56,015
+When the attacker's payloads failed, replacements showed up fast. Between fifteen and ninety seconds later, according to one analysis.
+
+38
+00:06:56,015 --> 00:07:09,768
+The researchers put it carefully, and I will too. That speed fits an AI agent working in a loop. It also fits a human who prepared well. Nobody has proven which one it was.
+
+39
+00:07:09,768 --> 00:07:32,149
+But think about what it means that we can't tell. Reading an unfamiliar CI setup, writing a payload, watching it fail, fixing it, trying again. That used to take a skilled person hours. If a model can run that loop in seconds, the window between "we noticed something" and "the keys are gone" shrinks to nothing.
+
+40
+00:07:32,149 --> 00:07:44,725
+And here's the part defenders hate. An attacker's agent doesn't get tired. It doesn't get bored reading YAML. It doesn't even need to be good. It just needs to try again.
+
+41
+00:07:44,725 --> 00:07:57,695
+Now the second AI problem, and this one is on our side of the fence. What got hijacked here? Bots. Non-human accounts with long-lived tokens and broad access that nobody watches closely.
+
+42
+00:07:57,695 --> 00:08:12,232
+Look at what every company is rolling out this year. AI agents that open pull requests. Agents that write Terraform. Agents that run plan and apply. Each one is a new non-human identity with real permissions.
+
+43
+00:08:12,232 --> 00:08:22,456
+Give an agent a token so it can be useful, and you've created something worth stealing. We are mass-producing the exact thing that got compromised.
+
+44
+00:08:22,456 --> 00:08:31,896
+And agents love the latest version. An agent that helpfully upgrades your providers is an agent that helpfully installs whatever the registry serves.
+
+45
+00:08:31,896 --> 00:08:48,786
+There is a flip side. One team reportedly rebuilt state for around three thousand resources during this outage, with AI doing the grunt work and humans reviewing it. So the same tools that widen the blast radius can also dig you out.
+
+46
+00:08:48,786 --> 00:08:54,304
+Which leaves the question that matters. What do you actually do on Monday?
+
+47
+00:08:56,904 --> 00:09:02,815
+Four things. None of them is exotic. It's the boring hygiene we all postpone.
+
+48
+00:09:02,815 --> 00:09:12,646
+One. Pin everything. Terraform version, provider versions, modules. Commit your lock file and stop automatic upgrades until HashiCorp says releases are flowing normally again.
+
+49
+00:09:12,646 --> 00:09:29,537
+Two. If you're on HCP Terraform, assume your stored credentials need rotating. Start with the cloud keys that can change infrastructure. Then go through your cloud audit logs from December 5th onward and look for activity that doesn't match your own runs.
+
+50
+00:09:29,537 --> 00:09:40,937
+Three. Kill long-lived secrets in CI. Short-lived, scoped credentials only. And treat every bot and every AI agent like an employee with access, because that's what it is.
+
+51
+00:09:40,937 --> 00:09:49,985
+Four. Have a break-glass plan. Know where your state is, and know how you'd run an apply if your platform vanished tomorrow.
+
+52
+00:09:49,985 --> 00:10:06,091
+Remember the question from the start? Were the two break-ins connected? HashiCorp still hasn't said. Think about that. Either one attacker walked from the build system into the crown jewels, or two different attackers got in during the same week.
+
+53
+00:10:06,091 --> 00:10:12,393
+I don't know which answer is worse. Tell me which one you think it is.
